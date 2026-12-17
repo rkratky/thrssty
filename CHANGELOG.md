@@ -4,6 +4,30 @@ All notable changes to this project will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [0.2.1] - 2026-12-17
+
+### Changed
+
+- Help popup descriptions now use `select feed` and `select article`, the browser row
+  shows `o/w`, and the popup width follows its content with horizontal inner padding.
+- Help popup key lines are indented two columns; section titles remain flush.
+- Help popup footer uses `↑/↓ PgUp/PgDn: scroll` and right-aligned `Esc: close`, and the
+  popup border matches the main panel borders.
+- Bottom hints line starts with `h: help`, has one-column edge padding, and adapts to
+  narrow terminals by dropping trailing entries.
+- Feed-list open arrow sits left of the unread dot; open feed/article styles are no
+  longer underlined, and the article-list open arrow matches the article title style.
+- Selected article rows keep readable title colors on background-only Helix selections.
+
+### Fixed
+
+- Opening an article immediately applies read styling to its title when it is not under
+  the cursor, while the cursor row keeps its selected highlight color.
+- Help popup avoids rendering artifacts when the terminal is too narrow and preserves
+  the scroll hint when custom key bindings make the popup narrow.
+- Shadowed `h` and `w` aliases are no longer advertised in hints or help, and literal
+  separator key bindings retain key styling.
+
 ## [0.2.0] - 2026-12-17
 
 ### Added
