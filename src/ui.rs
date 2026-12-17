@@ -3,7 +3,7 @@ use ratatui::{
     style::{Modifier, Style},
     text::{Line, Span},
     widgets::{
-        Block, Borders, List, ListItem, ListState, Padding, Paragraph, Scrollbar,
+        Block, Borders, Clear, List, ListItem, ListState, Padding, Paragraph, Scrollbar,
         ScrollbarOrientation, ScrollbarState, Wrap,
     },
     Frame,
@@ -64,6 +64,9 @@ pub fn draw(frame: &mut Frame, app: &mut App) {
     draw_article_view(frame, app, content_chunks[1]);
     draw_input_line(frame, app, input_area);
     draw_hints_line(frame, app, hints_area);
+    if app.ui.help_open {
+        draw_help_popup(frame, app, area);
+    }
 }
 
 // ── Feed sidebar ─────────────────────────────────────────────────────────────
@@ -75,9 +78,16 @@ fn draw_feed_sidebar(frame: &mut Frame, app: &mut App, area: Rect) {
     // Inner width available for text (subtract 2 border columns).
     let inner_width = area.width.saturating_sub(2) as usize;
 
+    let cursor_url = app.ui.feed_cursor.as_deref();
+    let open_url = app.ui.open_feed.as_deref();
+
     // Find which sidebar row the currently selected feed is on (for ListState scroll).
     let selected_row = app.sidebar.items.iter().position(|item| {
-        matches!(item, SidebarItem::Feed { feed_index, .. } if *feed_index == app.ui.selected_feed)
+        matches!(
+            item,
+            SidebarItem::Feed { feed_index, .. }
+                if app.feeds.get(*feed_index).map(|feed| Some(feed.url.as_str()) == cursor_url).unwrap_or(false)
+        )
     });
 
     let items: Vec<ListItem> = app
@@ -126,11 +136,13 @@ fn draw_feed_sidebar(frame: &mut Frame, app: &mut App, area: Rect) {
                 };
                 let unread = app.cache.unread_count(&feed.url, &feed.articles);
                 let total = feed.articles.len();
-                let is_selected = *feed_index == app.ui.selected_feed;
+                let is_cursor = Some(feed.url.as_str()) == cursor_url;
+                let is_open = Some(feed.url.as_str()) == open_url;
 
                 let indent = if *indented { "  " } else { "" };
                 let indicator = if unread > 0 { "● " } else { "  " };
-                let prefix_len = indent.len() + 2; // indent + indicator (2 chars)
+                let open_prefix = if is_open { "▸ " } else { "  " };
+                let prefix_len = 2 + indent.chars().count() + 2; // open marker + indent + indicator
                 let counts = format!(" ({unread})/{total}");
                 let name_width = inner_width
                     .saturating_sub(prefix_len)
@@ -138,17 +150,21 @@ fn draw_feed_sidebar(frame: &mut Frame, app: &mut App, area: Rect) {
                 let name = truncate(&feed.name, name_width);
 
                 let has_error = app.feed_errors.contains(&feed.url);
-                let style = if is_selected {
-                    t.style("feed.selected")
-                } else if has_error {
+                let mut style = if has_error {
                     t.style("feed.error")
                 } else if unread > 0 {
                     t.style("feed.unread")
                 } else {
                     t.style("feed.read")
                 };
+                if is_open {
+                    style = style.patch(t.style("feed.open"));
+                }
+                if is_cursor {
+                    style = style.patch(t.style("feed.selected"));
+                }
 
-                let text = format!("{indent}{indicator}{name:<name_width$}{counts}");
+                let text = format!("{open_prefix}{indent}{indicator}{name:<name_width$}{counts}");
                 ListItem::new(Span::styled(text, style))
             }
         })
@@ -192,16 +208,39 @@ fn draw_article_list(frame: &mut Frame, app: &mut App, area: Rect) {
     let t = &app.theme;
     let bg_style = t.style("ui.background");
 
-    // Use direct field access so the compiler can see that articles/feed_name/feed_url
-    // borrow only from app.feeds, leaving app.ui free for mutation (author col cache).
-    let feed_idx = app.ui.selected_feed;
-    let (feed_name, feed_url, articles): (&str, &str, &[Article]) = match app.feeds.get(feed_idx) {
-        Some(f) => (f.name.as_str(), f.url.as_str(), f.articles.as_slice()),
-        None => ("(no feeds)", "", &[]),
+    let open_url = app.ui.open_feed.clone();
+    let open_feed = open_url
+        .as_deref()
+        .and_then(|url| app.feeds.iter().find(|feed| feed.url == url));
+    let (feed_name, feed_url, articles): (&str, &str, &[Article]) = match open_feed {
+        Some(feed) => (
+            feed.name.as_str(),
+            feed.url.as_str(),
+            feed.articles.as_slice(),
+        ),
+        None => ("", "", &[]),
+    };
+    let article_cursor = if open_feed.is_some() {
+        app.ui
+            .feed_positions
+            .get(feed_url)
+            .and_then(|position| position.article_cursor.as_deref())
+            .and_then(|id| articles.iter().position(|article| article.id == id))
+    } else {
+        None
+    };
+    let article_open = if open_feed.is_some() {
+        app.ui
+            .feed_positions
+            .get(feed_url)
+            .and_then(|position| position.open_article.as_deref())
+            .and_then(|id| articles.iter().position(|article| article.id == id))
+    } else {
+        None
     };
 
     // ── Column widths ─────────────────────────────────────────────────────────
-    // Layout: [borders 2][indicator 2][title + space 1][author col][2 sep][date 10][slack 2]
+    // Layout: [borders 2][open 2][indicator 2][title + space 1][author col][2 sep][date 10][slack 2]
     let date_width: usize = 10;
     let slack: usize = 2; // small right-margin buffer
     let inner_width = (area.width as usize).saturating_sub(2); // minus borders
@@ -211,10 +250,8 @@ fn draw_article_list(frame: &mut Frame, app: &mut App, area: Rect) {
 
     // Compute the widest author name across all articles in this feed, capped.
     // The raw max is cached in UiState (sentinel usize::MAX = not yet computed)
-    // and only recomputed when the selected feed changes or new articles arrive.
-    // Direct field access above lets the borrow checker see articles ∈ app.feeds
-    // and app.ui.raw_author_col ∈ app.ui — disjoint, so the assignment is legal.
-    if app.ui.raw_author_col == usize::MAX {
+    // and only recomputed when the open feed changes or new articles arrive.
+    if open_feed.is_some() && app.ui.raw_author_col == usize::MAX {
         app.ui.raw_author_col = articles
             .iter()
             .filter_map(|a| a.author.as_deref())
@@ -231,16 +268,21 @@ fn draw_article_list(frame: &mut Frame, app: &mut App, area: Rect) {
     let author_section: usize = if author_col > 0 { author_col + 2 } else { 0 };
 
     let title_width =
-        (area.width as usize).saturating_sub(2 + 2 + 1 + author_section + date_width + slack);
+        (area.width as usize).saturating_sub(2 + 4 + 1 + author_section + date_width + slack);
+
+    let open_feed_label = pretty_key(&app.config.keys.open_feed);
+    let refresh_label = pretty_key(&app.config.keys.refresh_feed);
 
     let items: Vec<ListItem> = articles
         .iter()
         .enumerate()
         .map(|(i, article)| {
-            let is_selected = i == app.ui.selected_article;
+            let is_cursor = article_cursor == Some(i);
+            let is_open = article_open == Some(i);
             let is_read = app.cache.is_read(feed_url, &article.id);
 
             let indicator = if is_read { "  " } else { "● " };
+            let open_prefix = if is_open { "▸ " } else { "  " };
 
             let date_str = article
                 .published
@@ -254,16 +296,20 @@ fn draw_article_list(frame: &mut Frame, app: &mut App, area: Rect) {
             } else {
                 t.style("article.unread")
             };
-            let title_style = if is_selected {
-                t.style("article.selected")
-            } else if is_read {
+            let mut title_style = if is_read {
                 t.style("article.read")
             } else {
                 t.style("article.unread")
             };
+            if is_open {
+                title_style = title_style.patch(t.style("article.open"));
+            }
+            if is_cursor {
+                title_style = title_style.patch(t.style("article.selected"));
+            }
 
             let mut spans = vec![
-                Span::styled(indicator.to_owned(), indicator_style),
+                Span::styled(format!("{open_prefix}{indicator}"), indicator_style),
                 Span::styled(
                     format!("{:<title_width$} ", title, title_width = title_width),
                     title_style,
@@ -286,9 +332,15 @@ fn draw_article_list(frame: &mut Frame, app: &mut App, area: Rect) {
         .collect();
 
     let mut list_state = ListState::default();
-    list_state.select(Some(app.ui.selected_article));
+    list_state.select(article_cursor);
 
-    let title_text = format!(" {} ({} articles) ", feed_name, articles.len());
+    let title_text = if open_feed.is_some() {
+        format!(" {} ({} articles) ", feed_name, articles.len())
+    } else if app.feeds.is_empty() {
+        " (no feeds) ".to_string()
+    } else {
+        " (no feed open) ".to_string()
+    };
 
     let block = Block::default()
         .borders(Borders::ALL)
@@ -299,8 +351,15 @@ fn draw_article_list(frame: &mut Frame, app: &mut App, area: Rect) {
         .style(bg_style);
 
     let list = if items.is_empty() {
+        let placeholder = if app.feeds.is_empty() {
+            " (no articles — press r to refresh)".to_string()
+        } else if open_feed.is_none() {
+            format!(" (press {open_feed_label} to open this feed)")
+        } else {
+            format!(" (no articles — press {refresh_label} to refresh)")
+        };
         List::new([ListItem::new(Span::styled(
-            " (no articles — press r to refresh)",
+            placeholder,
             t.style("article.read"),
         ))])
         .block(block)
@@ -336,7 +395,7 @@ fn draw_article_view(frame: &mut Frame, app: &mut App, area: Rect) {
     let t = &app.theme;
     let bg_style = t.style("ui.background");
 
-    let article = app.current_article();
+    let article = app.open_article();
 
     let title_text = article
         .map(|a| format!(" {} ", a.title))
@@ -422,8 +481,26 @@ fn draw_article_view(frame: &mut Frame, app: &mut App, area: Rect) {
             lines.extend(app.article_lines.clone());
         }
     } else {
+        let placeholder = if app.feeds.is_empty() {
+            "Add feeds to ~/.config/thrssty/feeds.toml to get started.".to_string()
+        } else if app.open_feed().is_none() {
+            format!(
+                "No feed open. Press {} to open the selected feed.",
+                pretty_key(&app.config.keys.open_feed)
+            )
+        } else if app.open_articles().is_empty() {
+            format!(
+                "No articles in this feed — press {} to refresh.",
+                pretty_key(&app.config.keys.refresh_feed)
+            )
+        } else {
+            format!(
+                "No article open. Press {} to open the selected article.",
+                pretty_key(&app.config.keys.open_article)
+            )
+        };
         lines.push(Line::from(Span::styled(
-            "Add feeds to ~/.config/thrssty/feeds.toml to get started.",
+            placeholder,
             t.style("article.read"),
         )));
     }
@@ -536,8 +613,16 @@ fn draw_hints_line(frame: &mut Frame, app: &App, area: Rect) {
     let sep = " ● ";
 
     // Build combined key strings from config values.
-    let refresh_key = format!("{}({})", keys.refresh_feed, keys.refresh_all);
-    let feed_nav_key = format!("{}/{}", keys.feed_down, keys.feed_up);
+    let refresh_key = format!(
+        "{}({})",
+        pretty_key(&keys.refresh_feed),
+        pretty_key(&keys.refresh_all)
+    );
+    let feed_nav_key = format!(
+        "{}/{}",
+        pretty_key(&keys.feed_down),
+        pretty_key(&keys.feed_up)
+    );
     let article_nav_key = format!(
         "{}/{}",
         pretty_key(&keys.article_up),
@@ -553,30 +638,44 @@ fn draw_hints_line(frame: &mut Frame, app: &App, area: Rect) {
         pretty_key(&keys.scroll_up),
         pretty_key(&keys.scroll_down)
     );
+    let open_feed_key = pretty_key(&keys.open_feed).to_owned();
+    let open_article_key = pretty_key(&keys.open_article).to_owned();
+    let help_key = pretty_key(&keys.help).to_owned();
 
-    let entries: &[Option<(&str, &str)>] = &[
-        // App controls
-        Some((&keys.quit, "quit")),
-        Some((&refresh_key, "refresh(all)")),
-        Some((&keys.reload_config, "reload config")),
+    let mut entries: Vec<Option<(String, String)>> = vec![
+        Some((pretty_key(&keys.quit).to_owned(), "quit".into())),
+        Some((refresh_key, "refresh(all)".into())),
+        Some((
+            pretty_key(&keys.reload_config).to_owned(),
+            "reload config".into(),
+        )),
+        Some((help_key, "help".into())),
         None, // section separator
-        // Feed controls
-        Some((&feed_nav_key, "feeds")),
-        Some((&keys.add_feed, "add")),
-        Some((&keys.delete_feed, "delete")),
-        Some((&keys.edit_feed, "edit name")),
-        None, // section separator
-        // Article navigation
-        Some((&article_nav_key, "articles")),
-        Some((&keys.open_browser, "open")),
-        Some((&scroll_line_key, "line up/down")),
-        Some((&scroll_page_key, "page up/down")),
+        Some((feed_nav_key, "feeds".into())),
     ];
+    if !app.config.auto_open {
+        entries.push(Some((open_feed_key, "open".into())));
+    }
+    entries.extend([
+        Some((pretty_key(&keys.add_feed).to_owned(), "add".into())),
+        Some((pretty_key(&keys.delete_feed).to_owned(), "delete".into())),
+        Some((pretty_key(&keys.edit_feed).to_owned(), "edit name".into())),
+        None, // section separator
+        Some((article_nav_key, "articles".into())),
+    ]);
+    if !app.config.auto_open {
+        entries.push(Some((open_article_key, "open".into())));
+    }
+    entries.extend([
+        Some((pretty_key(&keys.open_browser).to_owned(), "web".into())),
+        Some((scroll_line_key, "line up/down".into())),
+        Some((scroll_page_key, "page up/down".into())),
+    ]);
 
     // Build spans: key (bold+highlight) then ": " then description, space-separated.
     let mut spans: Vec<Span<'static>> = Vec::new();
     let mut first_in_section = true;
-    for entry in entries {
+    for entry in &entries {
         match entry {
             None => {
                 spans.push(Span::styled(sep.to_owned(), bar_style));
@@ -589,7 +688,7 @@ fn draw_hints_line(frame: &mut Frame, app: &App, area: Rect) {
                 first_in_section = false;
                 spans.extend(key_spans(key, key_style, bar_style));
                 spans.push(Span::styled(": ".to_owned(), bar_style));
-                spans.push(Span::styled(desc.to_string(), bar_style));
+                spans.push(Span::styled(desc.clone(), bar_style));
             }
         }
     }
@@ -604,6 +703,203 @@ fn draw_hints_line(frame: &mut Frame, app: &App, area: Rect) {
     padded.extend(spans);
 
     frame.render_widget(Paragraph::new(Line::from(padded)).style(bar_style), area);
+}
+
+// ── Help popup ────────────────────────────────────────────────────────────────
+
+fn help_content(app: &App) -> Vec<Line<'static>> {
+    let keys = &app.config.keys;
+    let mut heading_style = app.theme.style("ui.statusline.key");
+    heading_style.bg = None;
+    heading_style = heading_style.add_modifier(Modifier::BOLD);
+    let mut key_style = app.theme.style("ui.statusline.key");
+    key_style.bg = None;
+    let body_style = app.theme.style("ui.text");
+
+    let help_label = if pretty_key(&keys.help) == "h" {
+        "h".to_string()
+    } else {
+        format!("{} / h", pretty_key(&keys.help))
+    };
+    let key_label = |value: &str| pretty_key(value).to_owned();
+    let browser_label = key_label(&keys.open_browser);
+    let sections: Vec<(&str, Vec<(String, &str)>)> = vec![
+        (
+            "General",
+            vec![
+                (key_label(&keys.quit), "quit"),
+                (key_label(&keys.refresh_feed), "refresh feed"),
+                (key_label(&keys.refresh_all), "refresh all"),
+                (key_label(&keys.reload_config), "reload config"),
+                (help_label, "help"),
+                ("Esc".to_string(), "close help"),
+            ],
+        ),
+        (
+            "Feeds",
+            vec![
+                (
+                    format!(
+                        "{}/{}",
+                        pretty_key(&keys.feed_down),
+                        pretty_key(&keys.feed_up)
+                    ),
+                    "move feed",
+                ),
+                (key_label(&keys.open_feed), "open feed"),
+                (key_label(&keys.add_feed), "add feed"),
+                (key_label(&keys.delete_feed), "delete feed"),
+                (key_label(&keys.edit_feed), "edit feed name"),
+            ],
+        ),
+        (
+            "Articles",
+            vec![
+                (
+                    format!(
+                        "{}/{}",
+                        pretty_key(&keys.article_up),
+                        pretty_key(&keys.article_down)
+                    ),
+                    "move article",
+                ),
+                (
+                    format!(
+                        "{} / {}",
+                        pretty_key(&keys.article_home),
+                        pretty_key(&keys.article_end)
+                    ),
+                    "first / last article",
+                ),
+                (key_label(&keys.open_article), "open article"),
+                (browser_label, "open in browser"),
+                (
+                    format!(
+                        "{}/{}",
+                        pretty_key(&keys.scroll_line_up),
+                        pretty_key(&keys.scroll_line_down)
+                    ),
+                    "scroll line",
+                ),
+                (
+                    format!(
+                        "{}/{}",
+                        pretty_key(&keys.scroll_up),
+                        pretty_key(&keys.scroll_down)
+                    ),
+                    "scroll page",
+                ),
+            ],
+        ),
+    ];
+
+    let key_width = sections
+        .iter()
+        .flat_map(|(_, rows)| rows.iter().map(|(key, _)| key.chars().count()))
+        .max()
+        .unwrap_or(0)
+        + 2;
+
+    let mut lines = Vec::new();
+    for (section_index, (title, rows)) in sections.iter().enumerate() {
+        if section_index > 0 {
+            lines.push(Line::raw(""));
+        }
+        lines.push(Line::from(Span::styled(
+            (*title).to_string(),
+            heading_style,
+        )));
+        for (key, description) in rows {
+            let key_cell = format!("{key:<key_width$}");
+            lines.push(Line::from(vec![
+                Span::styled("  ".to_string(), body_style),
+                Span::styled(key_cell, key_style),
+                Span::styled(format!("  {description}"), body_style),
+            ]));
+        }
+    }
+    lines
+}
+
+fn draw_help_popup(frame: &mut Frame, app: &mut App, area: Rect) {
+    let bg_style = app.theme.style("ui.background");
+    let border_style = app.theme.style("ui.border");
+    let text_style = app.theme.style("ui.text");
+    let scroll_style = app.theme.style("ui.text");
+
+    let popup_width = area.width.saturating_sub(4).min(72);
+    let popup_height = area.height.saturating_sub(4).min(25);
+    if popup_width < 4 || popup_height < 4 {
+        return;
+    }
+    let popup = area.centered(
+        Constraint::Length(popup_width),
+        Constraint::Length(popup_height),
+    );
+    frame.render_widget(Clear, popup);
+    let block = Block::default()
+        .borders(Borders::ALL)
+        .title(Span::styled(
+            " Help ",
+            text_style.add_modifier(Modifier::BOLD),
+        ))
+        .style(bg_style)
+        .border_style(border_style);
+    let inner = block.inner(popup);
+    frame.render_widget(block, popup);
+    if inner.width == 0 || inner.height == 0 {
+        return;
+    }
+
+    let footer_height = 1u16;
+    let content_height = inner.height.saturating_sub(footer_height);
+    let content_area = Rect {
+        x: inner.x,
+        y: inner.y,
+        width: inner.width,
+        height: content_height,
+    };
+    let footer_area = Rect {
+        x: inner.x,
+        y: inner.y + content_height,
+        width: inner.width,
+        height: footer_height,
+    };
+
+    let lines = help_content(app);
+    let paragraph = Paragraph::new(lines)
+        .wrap(Wrap { trim: false })
+        .style(bg_style);
+    let wrapped_lines = paragraph.line_count(content_area.width);
+    let viewport = content_area.height as usize;
+    let max_scroll = wrapped_lines.saturating_sub(viewport);
+    if app.ui.help_scroll as usize > max_scroll {
+        app.ui.help_scroll = max_scroll.min(u16::MAX as usize) as u16;
+    }
+    app.ui.help_content_height = wrapped_lines;
+    app.ui.help_viewport_height = content_area.height;
+    let scroll = app.ui.help_scroll;
+    let paragraph = paragraph.scroll((scroll, 0));
+    frame.render_widget(paragraph, content_area);
+
+    let footer = if wrapped_lines > viewport {
+        "↑/↓ PgUp/PgDn scroll · Esc close"
+    } else {
+        "Esc close"
+    };
+    frame.render_widget(
+        Paragraph::new(Span::styled(footer.to_string(), text_style)).style(bg_style),
+        footer_area,
+    );
+
+    draw_scrollbar(
+        frame,
+        popup,
+        wrapped_lines,
+        scroll as usize,
+        viewport,
+        scroll_style,
+    );
 }
 
 // ── Utilities ─────────────────────────────────────────────────────────────────
@@ -642,7 +938,8 @@ fn pretty_key(key: &str) -> &str {
         "PageDown" => "PgDn",
         "Home" => "Home",
         "End" => "End",
-        "Enter" => "↵",
+        "Enter" => "Enter",
+        "Space" | " " => "Space",
         "Esc" => "Esc",
         "Tab" => "Tab",
         other => other,
@@ -706,5 +1003,320 @@ fn truncate(s: &str, max_chars: usize) -> String {
         truncated
     } else {
         collected
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use crate::config::Config;
+    use crate::feed::{Article, Feed};
+    use crate::feeds_config::{FeedConfig, SidebarItem, SidebarLayout};
+    use crate::state::{Cache, FeedPosition, UiPosition};
+    use crate::theme::Theme;
+    use ratatui::backend::TestBackend;
+    use ratatui::Terminal;
+
+    fn test_app() -> (tempfile::TempDir, App) {
+        let dir = tempfile::TempDir::new().unwrap();
+        let path = dir.path().join("ui_state.json");
+        let cache_path = path.with_file_name("cache.json");
+        let app = App::new(
+            Config::default(),
+            Theme::load_builtin_dark(),
+            Cache::default(),
+            vec![],
+            SidebarLayout::default(),
+            UiPosition::default(),
+            crate::app::AppPaths {
+                cache_path,
+                ui_state_path: path,
+            },
+        );
+        (dir, app)
+    }
+
+    fn test_article(id: &str) -> Article {
+        Article {
+            id: id.to_owned(),
+            title: format!("Article {id}"),
+            url: None,
+            author: None,
+            published: None,
+            description: None,
+            categories: vec![],
+            content: format!("Body for {id}"),
+        }
+    }
+
+    fn test_feed(url: &str, article_ids: &[&str]) -> Feed {
+        Feed {
+            url: url.to_owned(),
+            name: url.to_owned(),
+            articles: article_ids.iter().map(|id| test_article(id)).collect(),
+            last_fetched: None,
+        }
+    }
+
+    fn test_app_with_position(
+        feeds: Vec<Feed>,
+        position: UiPosition,
+        auto_open: bool,
+    ) -> (tempfile::TempDir, App) {
+        let dir = tempfile::TempDir::new().unwrap();
+        let path = dir.path().join("ui_state.json");
+        let cache_path = path.with_file_name("cache.json");
+        let cache = Cache {
+            feeds: feeds.clone(),
+            ..Default::default()
+        };
+        let items = feeds
+            .iter()
+            .enumerate()
+            .map(|(i, _)| SidebarItem::Feed {
+                feed_index: i,
+                indented: false,
+            })
+            .collect();
+        let sidebar = SidebarLayout {
+            items,
+            has_categories: false,
+            feed_order: (0..feeds.len()).collect(),
+        };
+        let feed_configs = feeds
+            .iter()
+            .map(|feed| FeedConfig {
+                url: feed.url.clone(),
+                name: Some(feed.name.clone()),
+            })
+            .collect();
+        let app = App::new(
+            Config {
+                auto_open,
+                ..Config::default()
+            },
+            Theme::load_builtin_dark(),
+            cache,
+            feed_configs,
+            sidebar,
+            position,
+            crate::app::AppPaths {
+                cache_path,
+                ui_state_path: path,
+            },
+        );
+        (dir, app)
+    }
+
+    fn render_text(app: &mut App, width: u16, height: u16) -> String {
+        let mut terminal = Terminal::new(TestBackend::new(width, height)).unwrap();
+        terminal.draw(|frame| draw(frame, app)).unwrap();
+        terminal
+            .backend()
+            .buffer()
+            .content()
+            .iter()
+            .map(|cell| cell.symbol())
+            .collect()
+    }
+
+    fn lines_text(lines: &[Line<'static>]) -> String {
+        lines
+            .iter()
+            .map(|line| {
+                line.spans
+                    .iter()
+                    .map(|span| span.content.as_ref())
+                    .collect::<String>()
+            })
+            .collect::<Vec<_>>()
+            .join("\n")
+    }
+
+    #[test]
+    fn pretty_key_formats_space_and_enter_exactly() {
+        assert_eq!(pretty_key("Enter"), "Enter");
+        assert_eq!(pretty_key("Space"), "Space");
+        assert_eq!(pretty_key(" "), "Space");
+        assert_eq!(pretty_key("Right"), "→");
+        assert_eq!(pretty_key("PageDown"), "PgDn");
+    }
+
+    #[test]
+    fn help_content_uses_configured_keys_and_sections() {
+        let (_dir, mut app) = test_app();
+        app.config.keys.open_feed = "F".to_string();
+        app.config.keys.open_article = "A".to_string();
+        app.config.keys.open_browser = "B".to_string();
+        app.config.keys.help = "F1".to_string();
+
+        let text = lines_text(&help_content(&app));
+        assert!(text.contains("General"));
+        assert!(text.contains("Feeds"));
+        assert!(text.contains("Articles"));
+        assert!(text.contains("F1 / h"));
+        assert!(text.contains("open feed"));
+        assert!(text.contains("open article"));
+        assert!(text.contains("open in browser"));
+        assert!(text.contains("move feed"));
+        assert!(text.contains("move article"));
+        for line in text.lines() {
+            if line.ends_with("open feed") {
+                assert!(line.trim_start().starts_with('F'), "line was: {line:?}");
+            }
+            if line.ends_with("open article") {
+                assert!(line.trim_start().starts_with('A'), "line was: {line:?}");
+            }
+            if line.ends_with("open in browser") {
+                assert!(line.trim_start().starts_with('B'), "line was: {line:?}");
+            }
+        }
+    }
+
+    #[test]
+    fn help_popup_renders_centered_box_with_content() {
+        let (_dir, mut app) = test_app();
+        app.ui.help_open = true;
+        let mut terminal = Terminal::new(TestBackend::new(80, 30)).unwrap();
+        terminal.draw(|frame| draw(frame, &mut app)).unwrap();
+        let content: String = terminal
+            .backend()
+            .buffer()
+            .content()
+            .iter()
+            .map(|cell| cell.symbol())
+            .collect();
+        assert!(content.contains("Help"));
+        assert!(content.contains("open feed"));
+        assert!(content.contains("open article"));
+        assert!(content.contains("open in browser"));
+        assert!(content.contains("Esc close"));
+    }
+
+    #[test]
+    fn help_content_formats_named_configured_keys() {
+        let (_dir, mut app) = test_app();
+        app.config.keys.quit = "PageUp".to_string();
+        app.config.keys.refresh_feed = "Down".to_string();
+        app.config.keys.add_feed = " ".to_string();
+        app.config.keys.open_browser = " ".to_string();
+
+        let text = lines_text(&help_content(&app));
+        assert!(text.contains("PgUp"));
+        assert!(text.contains("↓"));
+        assert!(text.contains("Space"));
+        assert!(!text.contains("PageUp"));
+    }
+
+    #[test]
+    fn hints_line_formats_keys_and_omits_open_entries_in_legacy_mode() {
+        let (_dir, mut app) = test_app();
+        app.config.keys.open_browser = " ".to_string();
+        app.config.keys.feed_down = "Down".to_string();
+        app.config.keys.feed_up = "Up".to_string();
+
+        let text = render_text(&mut app, 200, 8);
+        assert!(text.contains("Space: web"));
+        assert!(text.contains("↓/↑: feeds"));
+        assert!(text.contains("Space: open"));
+        assert!(text.contains("Enter: open"));
+
+        app.config.auto_open = true;
+        let text = render_text(&mut app, 200, 8);
+        assert!(text.contains("Space: web"));
+        assert!(!text.contains("Space: open"));
+        assert!(!text.contains("Enter: open"));
+    }
+
+    #[test]
+    fn help_popup_clamps_scroll_and_survives_small_terminals() {
+        let (_dir, mut app) = test_app();
+        app.ui.help_open = true;
+        app.ui.help_scroll = 999;
+
+        let _ = render_text(&mut app, 80, 12);
+        assert!(app.ui.help_scroll < 999);
+
+        let small = render_text(&mut app, 80, 9);
+        assert!(small.contains("Help"));
+
+        // Below the minimum popup geometry the overlay is skipped safely.
+        let tiny = render_text(&mut app, 20, 5);
+        assert!(!tiny.is_empty());
+    }
+
+    #[test]
+    fn help_popup_fits_on_tall_terminal_and_overflows_on_short_terminal() {
+        let (_dir, mut app) = test_app();
+        app.ui.help_open = true;
+
+        let tall = render_text(&mut app, 100, 30);
+        assert_eq!(
+            app.ui.help_content_height,
+            app.ui.help_viewport_height as usize
+        );
+        assert!(tall.contains("Esc close"));
+        assert!(!tall.contains("PgUp/PgDn scroll"));
+
+        let short = render_text(&mut app, 100, 16);
+        assert!(app.ui.help_content_height > app.ui.help_viewport_height as usize);
+        assert!(short.contains("PgUp/PgDn scroll"));
+    }
+
+    #[test]
+    fn placeholders_render_for_no_open_feed_no_article_and_empty_feed() {
+        let no_open = UiPosition {
+            feed_cursor: Some("f1".to_string()),
+            open_feed: None,
+            feeds: std::collections::HashMap::new(),
+        };
+        let (_dir, mut app) =
+            test_app_with_position(vec![test_feed("f1", &["a1"])], no_open, false);
+        let text = render_text(&mut app, 100, 24);
+        assert!(text.contains("(no feed open)"));
+        assert!(text.contains("press Space to open this feed"));
+        assert!(text.contains("No feed open. Press Space"));
+
+        let open_no_article = UiPosition {
+            feed_cursor: Some("f1".to_string()),
+            open_feed: Some("f1".to_string()),
+            feeds: std::collections::HashMap::new(),
+        };
+        let (_dir2, mut app) =
+            test_app_with_position(vec![test_feed("f1", &["a1"])], open_no_article, false);
+        let text = render_text(&mut app, 100, 24);
+        assert!(text.contains("No article open. Press Enter"));
+
+        let open_empty_feed = UiPosition {
+            feed_cursor: Some("f1".to_string()),
+            open_feed: Some("f1".to_string()),
+            feeds: std::collections::HashMap::new(),
+        };
+        let (_dir, mut app) =
+            test_app_with_position(vec![test_feed("f1", &[])], open_empty_feed, false);
+        let text = render_text(&mut app, 100, 24);
+        assert!(text.contains("No articles in this feed"));
+    }
+
+    #[test]
+    fn open_markers_render_for_feed_and_article() {
+        let mut positions = std::collections::HashMap::new();
+        positions.insert(
+            "f1".to_string(),
+            FeedPosition {
+                article_cursor: Some("a1".to_string()),
+                open_article: Some("a1".to_string()),
+            },
+        );
+        let position = UiPosition {
+            feed_cursor: Some("f1".to_string()),
+            open_feed: Some("f1".to_string()),
+            feeds: positions,
+        };
+        let (_dir, mut app) =
+            test_app_with_position(vec![test_feed("f1", &["a1"])], position, false);
+        let text = render_text(&mut app, 100, 30);
+        assert!(text.matches('▸').count() >= 2, "text was: {text}");
+        assert!(text.contains("Article a1"));
     }
 }

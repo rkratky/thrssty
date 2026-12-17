@@ -30,6 +30,40 @@ fn default_config_has_expected_key_bindings() {
 }
 
 #[test]
+fn default_config_has_navigation_and_help_defaults() {
+    let cfg = Config::default();
+    assert!(!cfg.auto_open);
+    assert_eq!(cfg.keys.open_feed, "Space");
+    assert_eq!(cfg.keys.open_article, "Enter");
+    assert_eq!(cfg.keys.help, "?");
+}
+
+#[test]
+fn bundled_default_config_parses_with_expected_navigation_defaults() {
+    let content = include_str!("../src/default_config.toml");
+    let cfg: Config = toml::from_str(content).unwrap();
+    assert!(!cfg.auto_open);
+    assert_eq!(cfg.keys.open_feed, "Space");
+    assert_eq!(cfg.keys.open_article, "Enter");
+    assert_eq!(cfg.keys.help, "?");
+}
+
+#[test]
+fn cascade_parses_auto_open_and_new_key_overrides() {
+    let mut f = NamedTempFile::new().unwrap();
+    writeln!(
+        f,
+        "auto_open = true\n[keys]\nopen_feed = \"x\"\nopen_article = \"y\"\nhelp = \"F1\""
+    )
+    .unwrap();
+    let cfg = Config::load_cascade(&[Some(f.path())]);
+    assert!(cfg.auto_open);
+    assert_eq!(cfg.keys.open_feed, "x");
+    assert_eq!(cfg.keys.open_article, "y");
+    assert_eq!(cfg.keys.help, "F1");
+}
+
+#[test]
 fn default_config_layout_proportions_are_in_valid_range() {
     let cfg = Config::default();
     assert!((1..=99).contains(&cfg.layout.sidebar_width));

@@ -318,6 +318,54 @@ myalias = "#003366"
 // ── Shipped example themes ────────────────────────────────────────────────────
 
 #[test]
+fn builtin_themes_define_open_scopes() {
+    for theme in [Theme::load_builtin_dark(), Theme::load_builtin_light()] {
+        assert_ne!(theme.style("feed.open"), Style::default());
+        assert_ne!(theme.style("article.open"), Style::default());
+    }
+}
+
+#[test]
+fn helix_fallback_derives_distinct_open_scopes() {
+    let f = NamedTempFile::new().unwrap();
+    std::fs::write(
+        f.path(),
+        r##"
+"ui.text" = { fg = "#cccccc" }
+"keyword" = { fg = "#ff0000" }
+
+[palette]
+"##,
+    )
+    .unwrap();
+    let theme = Theme::load(f.path().to_str().unwrap(), None);
+    let feed_open = theme.style("feed.open");
+    let article_open = theme.style("article.open");
+    assert_eq!(feed_open.fg, Some(Color::Rgb(255, 0, 0)));
+    assert_eq!(article_open.fg, Some(Color::Rgb(255, 0, 0)));
+    assert!(feed_open.add_modifier.contains(Modifier::UNDERLINED));
+    assert!(article_open.add_modifier.contains(Modifier::UNDERLINED));
+}
+
+#[test]
+fn shipped_example_themes_define_open_scopes() {
+    let root = std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("themes");
+    for name in ["purple.toml", "matrix.toml", "base16-dark.toml"] {
+        let theme = Theme::load_from_file(&root.join(name)).expect("example theme should load");
+        assert_ne!(
+            theme.style("feed.open"),
+            Style::default(),
+            "{name} should define feed.open"
+        );
+        assert_ne!(
+            theme.style("article.open"),
+            Style::default(),
+            "{name} should define article.open"
+        );
+    }
+}
+
+#[test]
 fn matrix_example_theme_loads_with_expected_colours() {
     let path = std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("themes/matrix.toml");
     let theme = Theme::load_from_file(&path).expect("matrix example theme should load");

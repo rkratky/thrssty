@@ -13,13 +13,14 @@ main.rs
 ├── config::Config            (config.toml → app settings)
 ├── theme::Theme              (Helix TOML → ratatui Styles)
 ├── state::Cache              (cache.json → read status + cached articles)
+├── state::UiPosition         (ui_state.json → cursor/open positions)
 ├── feeds_config::FeedsFile   (feeds.toml → FeedConfig list + SidebarLayout)
 └── app::App
     ├── feed::Feed / Article  (the data model)
     ├── feed::fetcher         (background HTTP + parse thread)
-    ├── state::UiState        (selection, scroll, status)
+    ├── state::UiState        (cursors, open items, scroll, status)
     ├── html::html_to_lines   (HTML → Vec<Line>)
-    └── ui::draw              (ratatui rendering)
+    └── ui::draw              (ratatui rendering + help overlay)
 ```
 
 Module dependencies flow downward: `main` depends on `app`, `app` depends on `feed`, etc.
@@ -36,8 +37,8 @@ thrssty splits responsibilities cleanly:
 |------|---------------|
 | `main.rs` | Terminal lifecycle, event loop — nothing else |
 | `app.rs` | Application state and business logic — no rendering |
-| `ui.rs` | All rendering — reads `App`, writes nothing to `App` (except `article_view_height`) |
-| `state.rs` | Persistence (`Cache`) and transient UI state (`UiState`) |
+| `ui.rs` | All rendering — reads `App` and updates viewport/scroll metrics on `UiState` |
+| `state.rs` | Persistence (`Cache`, `UiPosition`) and transient UI state (`UiState`) |
 | `config.rs` | Configuration loading and key matching |
 | `cli.rs` | Command-line argument parser; handles `--help`, `--version`, `--config`, `--theme`, `--refresh`, `--init` without external crates |
 | `terminal.rs` | Detect terminal background colour (dark/light) via env vars and OSC 11 probe; used for `"auto"` theme selection |
@@ -54,23 +55,32 @@ This separation makes the code easier to test, modify, and reason about.
 
 ## The `App` Struct: Central State
 
-`App` is the heart of the application. Everything that changes during the program's lifetime
-lives here:
+`App` is the heart of the application. It stores the feed and article cursors by
+URL and article ID, separately from the open feed and open article. This is what
+allows the feed cursor to rest on a different feed while the article list keeps
+showing the open feed.
 
 ```rust
 pub struct App {
-    pub config: Config,              // immutable after startup
-    pub theme: Theme,                // immutable after startup
-    pub cache: Cache,                // read/unread tracking, persisted on exit
-    pub ui: UiState,                 // transient: selection, scroll, status
+    pub config: Config,              // reloadable configuration
+    pub theme: Theme,                // reloadable theme
+    pub cache: Cache,                // read/unread tracking + cached feeds
+    pub ui: UiState,                 // cursors, open items, scroll, help state
     pub feeds: Vec<Feed>,            // live feed data (merged from cache + fetcher)
     pub sidebar: SidebarLayout,      // pre-computed display structure
-    pub article_lines: Vec<Line<'static>>,     // pre-rendered article body
+    pub article_lines: Vec<Line<'static>>,     // pre-rendered open article body
     pub description_lines: Vec<Line<'static>>, // pre-rendered summary
     pub feed_errors: HashSet<String>,// URLs that failed their most recent fetch
+    cache_path: PathBuf,             // destination for cache saves
+    ui_state_path: PathBuf,          // destination for debounced position saves
+    ui_dirty: bool,                  // marks unsaved cursor/open changes
+    ui_last_change: Instant,         // debounce timestamp
     fetch_rx: Option<mpsc::Receiver<FetchMessage>>,  // channel from background thread
 }
 ```
+
+`cache_path` and `ui_state_path` are supplied through a small `AppPaths` struct so
+tests can keep both files inside a temporary directory.
 
 ### Why pre-render?
 
@@ -95,15 +105,17 @@ main()
   │     └── if "auto" → terminal::detect() → choose dark or light built-in theme
   │
   ├── Cache::load()            read cache.json (or empty + warning if schema changed)
+  ├── UiPosition::load_from()  read ui_state.json or return empty state
   ├── FeedsFile::load()        read feeds.toml (optional — empty file is fine)
   ├── feeds_file.into_layout() → (Vec<FeedConfig>, SidebarLayout)
   │
-  └── App::new(config, theme, cache, feed_configs, sidebar)
+  └── App::new(config, theme, cache, feed_configs, sidebar, ui_position,
+               AppPaths { cache_path, ui_state_path })
         │
         ├── cache.purge_old_articles()   remove stale articles
-        ├── build_feeds()               merge feed_configs with cached articles
-        ├── sync_article_selection()    jump to first unread article
-        └── render_current_article()    pre-render the article body
+        ├── build_feeds()                merge feed_configs with cached articles
+        ├── restore_ui_position()        resolve URLs/IDs, apply fallbacks
+        └── render_current_article()     pre-render the open article body
 ```
 
 After `App::new`, the program sets up the terminal and enters the event loop.
@@ -119,24 +131,30 @@ loop
   │     ├── draw_feed_sidebar    renders sidebar items
   │     ├── draw_article_list    renders article list with columns
   │     ├── draw_article_view    renders header + pre-rendered lines
-  │     └── draw_status_bar     renders left status + right key hints
+  │     ├── draw_input_line      renders status / active input prompt
+  │     ├── draw_hints_line      renders configured key hints
+  │     └── draw_help_popup      renders the modal help overlay when open
   │
   ├── event::poll(100ms)         wait for input
   │     └── app.handle_key(key)
-  │           ├── j / k         → next/prev_feed → sync_article_selection → render_current_article
+  │           ├── j / k         → move feed cursor; auto-open only if auto_open=true
+  │           ├── Space         → open feed under cursor → reconcile position
+  │           ├── ← / → Home/End→ move article cursor in open feed
+  │           ├── Enter         → open cursor article, mark read, reset scroll
   │           ├── ↑ / ↓         → scroll_line_up / scroll_line_down (article view)
-  │           ├── ← / →         → prev_article / next_article → mark_current_read → render_current_article
-  │           ├── r / R         → refresh_current_feed / refresh_all_feeds → spawn_fetch
-  │           ├── o             → open::that_detached(url)
+  │           ├── r / R         → refresh feed under cursor / all feeds → spawn_fetch
+  │           ├── o or w        → open displayed article in browser
+  │           ├── ? or h        → open modal help popup (Esc closes)
   │           ├── PgUp/PgDn     → scroll_up / scroll_down
   │           └── q             → return false (breaks the loop)
   │
   └── app.tick()
-        └── drain fetch_rx
-              ├── Started  → update status_message
-              ├── Complete → apply_fetch_result → update feeds → render_current_article
-              ├── Error    → record in feed_errors → set error status
-              └── Done     → save cache, clear fetch_rx
+        ├── drain fetch_rx
+        │     ├── Started  → update status_message
+        │     ├── Complete → apply_fetch_result → reconcile open-feed IDs
+        │     ├── Error    → record in feed_errors → set error status
+        │     └── Done     → save cache, clear fetch_rx
+        └── save ui_state.json after 1 second idle if dirty
 ```
 
 Every key press calls at most one or two helper methods. Each helper modifies `UiState`
@@ -159,10 +177,12 @@ state — there is no direct coupling between input handling and rendering.
    - Sends `Done`.
 5. On every `tick()` call (every ~100 ms):
    - `try_iter()` collects any available messages.
-   - Each `Complete` message: updates `self.feeds[i].articles`, calls `render_current_article` if
-     this is the current feed.
+   - Each `Complete` message: updates `self.feeds[i].articles`, reconciles saved article IDs
+     if this is the open feed, and re-renders the open article.
    - Each `Error` message: inserts URL into `feed_errors`, sets error status.
    - `Done`: saves cache, clears `fetch_rx`.
+   - If the UI state is dirty and one second has elapsed since the last navigation change,
+     saves `ui_state.json`.
 
 At no point does the UI thread block waiting for the network. This is why the interface remains
 responsive during long fetches.
@@ -239,14 +259,16 @@ fn parse_categories_and_uncategorized() {
 ```rust
 #[test]
 fn plain_text_round_trip() {
-    let lines = html_to_lines("Hello world", styles());
+    let lines = html_to_lines("Hello world", styles(), 80);
     assert_eq!(lines.len(), 1);
 }
 ```
 
-The TUI rendering and event handling are *not* unit tested — testing ratatui output correctly
-requires either a mock terminal or visual inspection. Integration testing a TUI application is
-an advanced topic and out of scope here.
+The navigation state machine and persistence reconciliation are unit tested
+through `App` and `UiPosition` APIs. The help popup has a ratatui test-backend
+rendering test, and theme tests cover built-in open scopes and Helix fallbacks.
+Configuration, feed parsing, HTML rendering, cache behavior, and theme loading
+remain covered by integration tests in `tests/`.
 
 ---
 
@@ -322,9 +344,8 @@ Over 14 lessons you have covered:
 | 13 | `ratatui`, `crossterm`, layouts, widgets, `Line`/`Span` |
 | 14 | Architecture, separation of concerns, design trade-offs |
 
-The program you have studied is approximately 1,400 lines of library code plus 100 lines of
-binary entry point. It is complete, tested, and production-quality. Studying real programs is
-the fastest way to internalise how Rust is used in practice.
+The program you have studied is a complete, tested Rust application. Studying real
+programs is the fastest way to internalise how Rust is used in practice.
 
 ---
 

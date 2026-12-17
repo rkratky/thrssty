@@ -1,5 +1,5 @@
 use std::collections::{HashMap, HashSet};
-use std::path::PathBuf;
+use std::path::{Path, PathBuf};
 
 use serde::{Deserialize, Serialize};
 
@@ -53,12 +53,16 @@ impl Cache {
 
     /// Persist the cache to disk, creating parent directories as needed.
     pub fn save(&self) -> Result<()> {
-        let path = Self::cache_path()?;
-        if let Some(parent) = path.parent() {
+        self.save_to(&Self::cache_path()?)
+    }
+
+    /// Persist the cache to an explicit path, creating parent directories.
+    pub fn save_to(&self, path: &Path) -> Result<()> {
+        if let Some(parent) = path.parent().filter(|p| !p.as_os_str().is_empty()) {
             std::fs::create_dir_all(parent)?;
         }
         let content = serde_json::to_string_pretty(self)?;
-        std::fs::write(&path, content)?;
+        std::fs::write(path, content)?;
         Ok(())
     }
 
@@ -124,6 +128,69 @@ impl Cache {
     }
 }
 
+/// Saved article positions for one feed, keyed by article ID.
+#[derive(Debug, Clone, Default, PartialEq, Eq, Serialize, Deserialize)]
+pub struct FeedPosition {
+    /// Article ID under the article cursor.
+    #[serde(default)]
+    pub article_cursor: Option<String>,
+    /// Article ID currently open in the article view.
+    #[serde(default)]
+    pub open_article: Option<String>,
+}
+
+/// Persisted navigation state saved to `ui_state.json`.
+#[derive(Debug, Clone, Default, PartialEq, Eq, Serialize, Deserialize)]
+pub struct UiPosition {
+    /// Feed URL under the sidebar cursor.
+    #[serde(default)]
+    pub feed_cursor: Option<String>,
+    /// Feed URL currently open in the article list/view.
+    #[serde(default)]
+    pub open_feed: Option<String>,
+    /// Per-feed article cursor/open-article state.
+    #[serde(default)]
+    pub feeds: HashMap<String, FeedPosition>,
+}
+
+impl UiPosition {
+    /// Default path: `~/.local/share/thrssty/ui_state.json`.
+    pub fn path() -> Result<PathBuf> {
+        Ok(dirs::data_dir()
+            .ok_or(AppError::MissingDataDir)?
+            .join("thrssty")
+            .join("ui_state.json"))
+    }
+
+    /// Load saved navigation state. Missing, unreadable, or malformed files
+    /// yield an empty state without failing startup.
+    pub fn load_from(path: &Path) -> Self {
+        let Ok(content) = std::fs::read_to_string(path) else {
+            return Self::default();
+        };
+        serde_json::from_str(&content).unwrap_or_default()
+    }
+
+    /// Persist navigation state atomically, creating parent directories.
+    pub fn save_to(&self, path: &Path) -> Result<()> {
+        if let Some(parent) = path.parent().filter(|p| !p.as_os_str().is_empty()) {
+            std::fs::create_dir_all(parent)?;
+        }
+        let content = serde_json::to_string_pretty(self)?;
+        let file_name = path
+            .file_name()
+            .and_then(|name| name.to_str())
+            .unwrap_or("ui_state.json");
+        let tmp_path = path.with_file_name(format!("{file_name}.tmp.{}", std::process::id()));
+        std::fs::write(&tmp_path, content)?;
+        if let Err(err) = std::fs::rename(&tmp_path, path) {
+            let _ = std::fs::remove_file(&tmp_path);
+            return Err(err.into());
+        }
+        Ok(())
+    }
+}
+
 /// Tracks whether the bottom input line is collecting user input.
 #[derive(Debug, Clone, PartialEq, Default)]
 pub enum InputMode {
@@ -151,13 +218,23 @@ pub enum InputMode {
     EditFeedName { feed_url: String },
 }
 
-/// Ephemeral UI state (not persisted between sessions).
+/// Ephemeral UI state (positions are persisted separately via [`UiPosition`]).
 #[derive(Debug)]
 pub struct UiState {
-    /// Index of the currently selected feed in the sidebar.
-    pub selected_feed: usize,
-    /// Index of the currently selected article in the list.
-    pub selected_article: usize,
+    /// Feed URL under the sidebar cursor.
+    pub feed_cursor: Option<String>,
+    /// Feed URL currently open in the article list/view.
+    pub open_feed: Option<String>,
+    /// Per-feed article cursor/open-article state, keyed by feed URL.
+    pub feed_positions: HashMap<String, FeedPosition>,
+    /// Whether the modal help popup is open.
+    pub help_open: bool,
+    /// Vertical scroll offset of the help popup content.
+    pub help_scroll: u16,
+    /// Wrapped content height of the help popup (updated each frame).
+    pub help_content_height: usize,
+    /// Height of the help popup content viewport (updated each frame).
+    pub help_viewport_height: u16,
     /// Vertical scroll offset for the article view (in raw Line units).
     pub article_scroll: u16,
     /// Height of the article view area (updated each frame, used for scroll clamping).
@@ -193,8 +270,13 @@ pub struct UiState {
 impl Default for UiState {
     fn default() -> Self {
         Self {
-            selected_feed: 0,
-            selected_article: 0,
+            feed_cursor: None,
+            open_feed: None,
+            feed_positions: HashMap::new(),
+            help_open: false,
+            help_scroll: 0,
+            help_content_height: 0,
+            help_viewport_height: 0,
             article_scroll: 0,
             article_view_height: 0,
             article_view_width: 0,

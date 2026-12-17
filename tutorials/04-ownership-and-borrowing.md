@@ -211,18 +211,18 @@ let word: &str = &s[0..5];   // "hello"
 
 ### In thrssty
 
-`current_articles()` returns a slice of the current feed's article vector:
+`open_articles()` returns a slice of the open feed's article vector:
 
 ```rust
-pub fn current_articles(&self) -> &[Article] {
-    self.current_feed()
-        .map(|f| f.articles.as_slice())
+pub fn open_articles(&self) -> &[Article] {
+    self.open_feed()
+        .map(|feed| feed.articles.as_slice())
         .unwrap_or_default()
 }
 ```
 
-`&[Article]` is a slice — it borrows into the feed's internal `Vec<Article>` without copying
-any articles.
+`&[Article]` is a slice that borrows into the feed's internal `Vec<Article>`
+without copying any articles.
 
 ---
 

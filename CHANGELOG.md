@@ -4,11 +4,27 @@ All notable changes to this project will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
-## [Unreleased]
+## [0.2.0] - 2026-12-17
 
 ### Added
 
-- **Edit feed name** (`e` key, configurable): pressing `e` on the selected feed opens an
+- **Explicit cursor and open navigation**: `j`/`k` move the feed cursor and `Space` opens
+  the feed under it; `Left`/`Right`/`Home`/`End` move the article cursor and `Enter`
+  opens the article under it. The article list and view follow the open feed, not the
+  feed cursor, and cursor movement does not mark articles read. The open feed and article
+  are shown with a persistent `▸` marker and new `feed.open`/`article.open` theme scopes
+- **Legacy auto-open mode**: `auto_open = true` restores movement that automatically
+  opens feeds and articles; the default is `false`
+- **Persistent navigation state**: `~/.local/share/thrssty/ui_state.json` stores the feed
+  cursor, open feed, and per-feed article cursor/open article by URL and article ID.
+  Saves are debounced and atomic, and stale references are cleared safely
+- **Help popup**: `?` or `h` opens a centered, modal, scrollable help box generated from
+  the active key bindings; `Esc` closes it. The `w` key also opens the displayed article
+  in the browser as a silent alias for `o`
+- **Documentation split**: user instructions remain in `README.md`, architecture and
+  state-machine details moved to `DESIGN.md`, and theme documentation moved to
+  `themes/README.md`
+- **Edit feed name** (`e` key, configurable): pressing `e` on the feed under the cursor opens an
   in-place input prompt pre-populated with the current display name; Enter confirms and
   persists the new name to `feeds.toml`; Esc cancels; empty input resets the name to the
   feed's own title on the next refresh
@@ -48,9 +64,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   and theming; installable to `~/.local/share/man/man1/`
 - `[package.metadata.deb]` section in `Cargo.toml` for building Debian packages with
   `cargo-deb` (binary, manpage, example configs, README, and CHANGELOG as assets)
-- **Integration test suite** in `tests/` (138 tests across 5 files):
+- **Integration test suite** in `tests/`:
   `config.rs` (cascade, defaults, key matching), `feeds_config.rs` (parse, add, remove),
-  `html_rendering.rs` (all element types, link edge cases), `state.rs` (cache, read tracking, purge),
+  `fetch_encoding.rs` (non-UTF-8 and encoding handling), `html_rendering.rs` (all element types,
+  link edge cases), `state.rs` (cache, read tracking, purge, UI position), and
   `theme.rs` (loading, colour parsing, modifiers, scope mapping)
 - Feed categories in the sidebar with aggregate article counts and distinct styling
 - Separate `feeds.toml` file for feed and category definitions (path configurable via
@@ -70,6 +87,12 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Changed
 
+- **Default navigation changed**: feed and article cursors no longer auto-open or mark
+  articles read. Use `Space`/`Enter` or set `auto_open = true` for the previous behavior
+- **Hints line**: shows `Space: open` and `Enter: open` only in manual mode, labels the
+  browser hint `o: web`, and includes the configured help key
+- **Action targets**: refresh, delete, edit, and add-feed category use the feed under the
+  cursor; the browser action uses the displayed open article
 - **Default theme replaced**: the built-in dark theme is now based on Ao (by YardQuit) — a
   deep-navy dark theme with blue/green accents. The former Catppuccin Mocha-inspired theme is
   preserved as `themes/purple.toml`

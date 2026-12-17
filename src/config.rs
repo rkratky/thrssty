@@ -26,6 +26,10 @@ pub struct Config {
     #[serde(default = "defaults::refresh_on_start")]
     pub refresh_on_start: bool,
 
+    /// Legacy navigation: moving cursors also opens feeds and articles.
+    #[serde(default = "defaults::auto_open")]
+    pub auto_open: bool,
+
     /// Path to the feeds definition file.
     /// Relative paths are resolved relative to the config directory.
     /// Defaults to `feeds.toml` in the same directory as `config.toml`.
@@ -80,10 +84,16 @@ pub struct KeysConfig {
     pub feed_down: String,
     #[serde(default = "defaults::feed_up")]
     pub feed_up: String,
+    #[serde(default = "defaults::open_feed")]
+    pub open_feed: String,
     #[serde(default = "defaults::article_down")]
     pub article_down: String,
     #[serde(default = "defaults::article_up")]
     pub article_up: String,
+    #[serde(default = "defaults::open_article")]
+    pub open_article: String,
+    #[serde(default = "defaults::help")]
+    pub help: String,
     #[serde(default = "defaults::article_home")]
     pub article_home: String,
     #[serde(default = "defaults::article_end")]
@@ -114,6 +124,9 @@ mod defaults {
     }
     pub fn refresh_on_start() -> bool {
         true
+    }
+    pub fn auto_open() -> bool {
+        false
     }
     pub fn uncategorized_label() -> String {
         "No category".into()
@@ -148,11 +161,20 @@ mod defaults {
     pub fn feed_up() -> String {
         "k".into()
     }
+    pub fn open_feed() -> String {
+        "Space".into()
+    }
     pub fn article_down() -> String {
         "Right".into()
     }
     pub fn article_up() -> String {
         "Left".into()
+    }
+    pub fn open_article() -> String {
+        "Enter".into()
+    }
+    pub fn help() -> String {
+        "?".into()
     }
     pub fn article_home() -> String {
         "Home".into()
@@ -207,8 +229,11 @@ impl Default for KeysConfig {
             open_browser: defaults::open_browser(),
             feed_down: defaults::feed_down(),
             feed_up: defaults::feed_up(),
+            open_feed: defaults::open_feed(),
             article_down: defaults::article_down(),
             article_up: defaults::article_up(),
+            open_article: defaults::open_article(),
+            help: defaults::help(),
             article_home: defaults::article_home(),
             article_end: defaults::article_end(),
             scroll_down: defaults::scroll_down(),
@@ -228,6 +253,7 @@ impl Default for Config {
         Self {
             theme: defaults::theme(),
             refresh_on_start: defaults::refresh_on_start(),
+            auto_open: defaults::auto_open(),
             feeds_file: None,
             uncategorized_label: defaults::uncategorized_label(),
             max_article_age_days: defaults::max_article_age_days(),
@@ -374,8 +400,9 @@ fn merge_toml(dst: &mut toml::Value, src: toml::Value) {
 /// Returns `true` if `event` matches the key described by `key_str`.
 ///
 /// `key_str` is one of: a single character (`"q"`, `"j"`, `"R"`), or a named
-/// key (`"Up"`, `"Down"`, `"Home"`, `"End"`, `"PageUp"`, `"PageDown"`, `"Enter"`, `"Esc"`,
-/// `"F1"`–`"F12"`).
+/// key (`"Up"`, `"Down"`, `"Left"`, `"Right"`, `"Home"`, `"End"`, `"PageUp"`,
+/// `"PageDown"`, `"Enter"`, `"Esc"`, `"Space"`, `"Tab"`, `"BackTab"`,
+/// `"Backspace"`, `"Delete"`, `"Insert"`, `"F1"`–`"F12"`).
 pub fn matches_key(event: &KeyEvent, key_str: &str) -> bool {
     match event.code {
         KeyCode::Char(c) if key_str.len() == 1 => c.to_string() == key_str,

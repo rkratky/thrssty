@@ -117,6 +117,7 @@ Structs can contain other structs:
 pub struct Config {
     pub theme: String,
     pub refresh_on_start: bool,
+    pub auto_open: bool,        // legacy auto-open navigation mode
     pub feeds_file: Option<String>,
     pub uncategorized_label: String,
     pub max_article_age_days: u64,
@@ -127,11 +128,15 @@ pub struct Config {
 pub struct LayoutConfig {
     pub sidebar_width: u16,
     pub article_list_height: u16,
+    pub max_author_col_pct: u16,
 }
 
 pub struct KeysConfig {
     pub quit: String,
     pub refresh_feed: String,
+    pub open_feed: String,      // default "Space"
+    pub open_article: String,   // default "Enter"
+    pub help: String,           // default "?"
     // … more key bindings …
 }
 ```
@@ -301,7 +306,7 @@ match msg {
     }
     FetchMessage::Done => {
         self.fetch_rx = None;
-        let _ = self.cache.save();
+        let _ = self.cache.save_to(&self.cache_path);
     }
 }
 ```

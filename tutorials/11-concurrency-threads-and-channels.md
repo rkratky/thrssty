@@ -188,16 +188,23 @@ pub fn tick(&mut self) {
                 }
                 self.fetch_rx = None;    // drop the receiver (channel is exhausted)
                 self.sync_cache_feeds();
-                let _ = self.cache.save();
+                let _ = self.cache.save_to(&self.cache_path);
             }
         }
+    }
+
+    // Save cursor/open state only after a short idle period.
+    if self.ui_dirty && self.ui_last_change.elapsed() >= Duration::from_secs(1) {
+        let _ = self.save_ui_position_now();
     }
 }
 ```
 
-`try_iter()` returns an iterator over all *currently available* messages — it does not block.
+`try_iter()` returns an iterator over all *currently available* messages. It does not block.
 If no messages have arrived since the last tick, it returns nothing. This is why the UI stays
-responsive: `tick()` takes microseconds, never seconds.
+responsive: `tick()` takes microseconds, never seconds. The separate `ui_state.json`
+save runs from the same tick loop after one second of navigation inactivity, so
+the article cache is not rewritten on every key press.
 
 `tick()` also polls a second channel, `validate_rx`, used during the "add feed" flow (`a` key). When the user types a URL, a background thread validates it; `tick()` reads the result and transitions the UI mode accordingly. The principle is the same: a non-blocking `try_recv()` check on every tick, with the main thread remaining responsive throughout.
 

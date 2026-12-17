@@ -1,10 +1,12 @@
 # Lesson 10 — Serialisation with Serde
 
-Programs need to save data to disk and read it back. thrssty does this in two places:
+Programs need to save data to disk and read it back. thrssty does this in three places:
 
 - **Config** (`~/.config/thrssty/config.toml`) — read on startup, in TOML format.
 - **Cache** (`~/.local/share/thrssty/cache.json`) — read on startup, written on exit and
   after each fetch, in JSON format.
+- **UI position** (`~/.local/share/thrssty/ui_state.json`) — cursor and open-feed/open-article
+  references, written after a navigation idle delay and on clean exit, in JSON format.
 
 The [`serde`](https://serde.rs) crate handles both. It is Rust's standard serialisation
 framework: fast, zero-copy where possible, and completely type-driven.
@@ -109,6 +111,35 @@ pub fn load() -> Result<Self> {
 `from_str::<Self>` is *turbofish syntax* — the `::<Self>` tells the compiler what type to
 deserialise into. Without it, the compiler could not infer the target type.
 
+### The UI position: JSON
+
+The separate `ui_state.json` file uses the same serde derive approach with
+URL and article ID strings:
+
+```rust
+#[derive(Debug, Clone, Default, PartialEq, Eq, Serialize, Deserialize)]
+pub struct FeedPosition {
+    #[serde(default)]
+    pub article_cursor: Option<String>,
+    #[serde(default)]
+    pub open_article: Option<String>,
+}
+
+#[derive(Debug, Clone, Default, PartialEq, Eq, Serialize, Deserialize)]
+pub struct UiPosition {
+    #[serde(default)]
+    pub feed_cursor: Option<String>,
+    #[serde(default)]
+    pub open_feed: Option<String>,
+    #[serde(default)]
+    pub feeds: HashMap<String, FeedPosition>,
+}
+```
+
+`UiPosition::load_from` treats a missing, unreadable, or malformed file as empty
+state. `UiPosition::save_to` writes a temporary sibling and renames it into
+place so a partially written file does not replace the saved position.
+
 ---
 
 ## The Config: TOML
@@ -132,6 +163,7 @@ The TOML library deserialises directly into `Config`:
 # config.toml
 theme = "auto"          # "auto" detects dark/light terminal; or a theme name/path
 refresh_on_start = true
+auto_open = false       # false: explicit Space/Enter opening; true: legacy auto-open
 max_article_age_days = 100
 
 [layout]
@@ -143,6 +175,9 @@ max_author_col_pct = 25   # max % of article-list width given to the author colu
 quit = "q"
 feed_down = "j"
 feed_up = "k"
+open_feed = "Space"
+open_article = "Enter"
+help = "?"
 ```
 
 Each TOML key maps to a struct field by name. Nested tables (`[layout]`, `[keys]`) map to nested

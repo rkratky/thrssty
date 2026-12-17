@@ -91,6 +91,7 @@ pub mod feed;
 pub mod feeds_config;
 pub mod html;
 pub mod state;
+pub mod terminal;
 pub mod theme;
 pub mod ui;
 ```
@@ -140,7 +141,9 @@ pub fn draw(frame: &mut Frame, app: &mut App) { … }  // called from main.rs
 fn draw_feed_sidebar(…) { … }                         // private: only called from draw()
 fn draw_article_list(…) { … }                         // private
 fn draw_article_view(…) { … }                         // private
-fn draw_status_bar(…) { … }                           // private
+fn draw_input_line(…) { … }                           // private
+fn draw_hints_line(…) { … }                           // private
+fn draw_help_popup(…) { … }                           // private
 ```
 
 ---
@@ -257,7 +260,8 @@ thrssty (crate root = lib.rs)
 │   └── fetcher   (src/feed/fetcher.rs) — spawn_fetch, FetchMessage
 ├── feeds_config  (src/feeds_config.rs) — FeedConfig, SidebarLayout, …
 ├── html          (src/html.rs)       — html_to_lines, ArticleStyles
-├── state         (src/state.rs)      — Cache, UiState
+├── state         (src/state.rs)      — Cache, UiPosition, UiState
+├── terminal      (src/terminal.rs)   — background detection
 ├── theme         (src/theme.rs)      — Theme
 └── ui            (src/ui.rs)         — draw()
 ```

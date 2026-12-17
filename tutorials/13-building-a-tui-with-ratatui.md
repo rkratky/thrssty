@@ -128,10 +128,15 @@ let style = Style::default()
 thrssty's `Theme` struct maps scope names to `Style` values:
 
 ```rust
-t.style("article.unread")    // → Style with bright green foreground
-t.style("article.selected")  // → Style with reversed colours
-t.style("ui.background")     // → Style with the dark background
+t.style("article.unread")    // unread article title
+t.style("article.open")      // open article marker style
+t.style("article.selected")  // cursor highlight
+t.style("ui.background")     // dark background
 ```
+
+`Style::patch` combines these layers. The read/unread style is applied first,
+then `article.open`, and finally `article.selected` so the cursor remains
+readable while the separate `▸` marker still shows which article is open.
 
 ---
 
@@ -158,7 +163,7 @@ thrssty assembles article headers, sidebar rows, and status-bar content by build
 
 ```rust
 let mut spans = vec![
-    Span::styled(indicator.to_owned(), indicator_style),
+    Span::styled(format!("{open_prefix}{indicator}"), indicator_style),
     Span::styled(
         format!("{:<title_width$} ", title, title_width = title_width),
         title_style,
@@ -216,13 +221,15 @@ let list = List::new(items)
     .highlight_style(t.style("article.selected"));
 
 let mut list_state = ListState::default();
-list_state.select(Some(selected_index));   // which row to highlight
+list_state.select(cursor_index);   // Option<usize>: which row to highlight
 
 frame.render_stateful_widget(list, area, &mut list_state);
 ```
 
 `render_stateful_widget` (not `render_widget`) is used when the widget has mutable state,
 such as scroll position. ratatui uses the `ListState` to keep the selected item visible.
+The article list stores the cursor as an article ID in `UiState::feed_positions`, so
+`cursor_index` is resolved by looking up that ID in the open feed's article list.
 
 ### `Paragraph`
 
@@ -242,6 +249,31 @@ frame.render_widget(paragraph, area);
 ```
 
 `.scroll((row, col))` shifts the visible content by `row` rows and `col` columns.
+
+### Modal overlays with `Clear` and centered rectangles
+
+ratatui has no built-in modal dialog widget. The help popup builds one from
+ordinary widgets: draw the normal screen first, then erase a centered
+rectangle with `Clear`, draw a bordered `Block`, and render a `Paragraph` or
+`Table` inside it.
+
+```rust
+use ratatui::layout::Constraint;
+use ratatui::widgets::Clear;
+
+let popup = area.centered(
+    Constraint::Length(width),
+    Constraint::Length(height),
+);
+frame.render_widget(Clear, popup);
+frame.render_widget(help_block, popup);
+frame.render_widget(help_paragraph.scroll((scroll, 0)), inner);
+```
+
+The popup measures its wrapped content with `Paragraph::line_count`, clamps
+the scroll offset, and draws the same `draw_scrollbar` style on the border
+when the content overflows. Modal key handling intercepts input before the
+normal key bindings run.
 
 ---
 
@@ -336,9 +368,12 @@ When the user scrolls, the offset is clamped so they cannot scroll past the end:
 ```rust
 fn scroll_down(&mut self) {
     let page = self.ui.article_view_height.max(1);
-    let max_scroll =
-        (self.article_lines.len() as u16).saturating_sub(self.ui.article_view_height);
-    self.ui.article_scroll = (self.ui.article_scroll + page).min(max_scroll);
+    let max_scroll = self
+        .ui
+        .article_content_height
+        .saturating_sub(self.ui.article_view_height as usize)
+        .min(u16::MAX as usize) as u16;
+    self.ui.article_scroll = self.ui.article_scroll.saturating_add(page).min(max_scroll);
 }
 ```
 

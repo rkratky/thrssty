@@ -22,6 +22,7 @@
 "feed.unread"   = { fg = "blue",   modifiers = ["bold"] }
 "feed.read"     = { fg = "dim" }
 "feed.selected" = { fg = "fg",     bg = "selection" }
+"feed.open"     = { fg = "accent", modifiers = ["bold", "underlined"] }
 "feed.error"    = { fg = "error" }
 
 # ── Article list ───────────────────────────────────────────────────────────────
@@ -29,6 +30,7 @@
 "article.unread"      = { fg = "fg",      modifiers = ["bold"] }
 "article.read"        = { fg = "dim" }
 "article.selected"    = { fg = "fg",      bg = "selection" }
+"article.open"        = { fg = "blue",    modifiers = ["bold", "underlined"] }
 "article.date"        = { fg = "green" }
 "article.author"      = { fg = "purple" }
 "article.category"    = { fg = "orange" }

@@ -187,8 +187,15 @@ let author_widths: Vec<usize> = articles
 #### `.enumerate()` — attach an index
 
 ```rust
+let cursor = app
+    .ui
+    .feed_positions
+    .get(feed_url)
+    .and_then(|position| position.article_cursor.as_deref())
+    .and_then(|id| articles.iter().position(|article| article.id == id));
+
 for (i, article) in articles.iter().enumerate() {
-    let is_selected = i == app.ui.selected_article;
+    let is_cursor = cursor == Some(i);
     // …
 }
 ```
@@ -196,13 +203,13 @@ for (i, article) in articles.iter().enumerate() {
 #### `.position(predicate)` — find the first matching index
 
 ```rust
-let pos = order
-    .iter()
-    .position(|&i| i == self.ui.selected_feed)
+let pos = self
+    .feed_cursor_position()
     .unwrap_or(0);
 ```
 
-Returns `Option<usize>`.
+`feed_cursor_position` uses `.position` over `sidebar.feed_order` and returns
+`Option<usize>` for the feed cursor URL.
 
 #### `.fold(initial, f)` — reduce to a single value
 

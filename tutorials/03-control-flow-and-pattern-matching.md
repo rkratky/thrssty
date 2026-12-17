@@ -23,17 +23,23 @@ let n: i32 = if some_condition { 42 } else { 0 };   // both branches: i32
 ### chained `else if`
 
 ```rust
-let style = if is_selected {
-    t.style("article.selected")
-} else if is_read {
+let mut style = if is_read {
     t.style("article.read")
 } else {
     t.style("article.unread")
 };
+if is_open {
+    style = style.patch(t.style("article.open"));
+}
+if is_cursor {
+    style = style.patch(t.style("article.selected"));
+}
 ```
 
-This is from `src/ui.rs`: the style of a row in the article list depends on three conditions
-checked in priority order.
+This is from `src/ui.rs`: the article-list row style starts from the read or
+unread state, patches in the open marker style, and finally applies the cursor
+highlight when the row is selected. The separate open marker and cursor
+highlight keep the states distinguishable.
 
 ---
 
@@ -110,12 +116,15 @@ match event.code {
     KeyCode::Char(c) if key_str.len() == 1 => c.to_string() == key_str,
     KeyCode::Up        => key_str == "Up",
     KeyCode::Down      => key_str == "Down",
+    KeyCode::Left      => key_str == "Left",
+    KeyCode::Right     => key_str == "Right",
     KeyCode::Home      => key_str == "Home",
     KeyCode::End       => key_str == "End",
     KeyCode::PageUp    => key_str == "PageUp",
     KeyCode::PageDown  => key_str == "PageDown",
     KeyCode::Enter     => key_str == "Enter",
     KeyCode::Esc       => key_str == "Esc",
+    KeyCode::Char(' ') => key_str == " " || key_str == "Space",
     _                  => false,   // catch-all (the underscore wildcard)
 }
 ```
@@ -146,7 +155,7 @@ background fetch handler in `src/app.rs`:
 for msg in messages {
     match msg {
         FetchMessage::Started { url } => { … }
-        FetchMessage::Complete { url, articles } => { … }
+        FetchMessage::Complete { url, feed_title, articles } => { … }
         FetchMessage::Error { url, reason } => { … }
         FetchMessage::Done => { … }
     }
@@ -177,8 +186,8 @@ if let Some(value) = some_option {
 thrssty uses `if let` extensively when checking optional values:
 
 ```rust
-// src/app.rs — open article in browser
-let url = self.current_article().and_then(|a| a.url.clone());
+// src/app.rs — open the displayed article in the browser
+let url = self.open_article().and_then(|a| a.url.clone());
 if let Some(url) = url {
     let _ = open::that_detached(&url);
     self.ui.status_message = Some("Done.".into());
@@ -279,30 +288,32 @@ Here is a condensed version of `next_feed()` from `src/app.rs` that uses several
 
 ```rust
 fn next_feed(&mut self) {
-    let order = &self.sidebar.feed_order;
+    let order = self.sidebar.feed_order.clone();
 
     if order.is_empty() {   // guard: nothing to do
         return;
     }
 
     // Find where the current feed sits in the navigation order.
-    let pos = order
-        .iter()
-        .position(|&i| i == self.ui.selected_feed)
-        .unwrap_or(0);   // unwrap_or: provide a default when None
+    let pos = self.feed_cursor_position().unwrap_or(0);
 
     if pos + 1 < order.len() {
-        self.ui.selected_feed = order[pos + 1];
-        self.sync_article_selection();
-        self.render_current_article();
+        let new_index = order[pos + 1];
+        self.ui.feed_cursor = self.feeds.get(new_index).map(|feed| feed.url.clone());
+        self.mark_ui_dirty();
+        if self.config.auto_open {
+            self.open_feed_at_cursor();
+        }
     }
 }
 ```
 
-- `if order.is_empty() { return; }` — early exit guard.
-- `.position(|&i| i == …)` — returns `Option<usize>` (the index, or `None` if not found).
-- `.unwrap_or(0)` — extract the value or use `0` as the fallback.
-- `if pos + 1 < order.len()` — bounds check before indexing.
+- `if order.is_empty() { return; }`: early exit guard.
+- `self.feed_cursor_position()` returns `Option<usize>`, using `.position` internally.
+- `.unwrap_or(0)` extracts the value or uses `0` as the fallback.
+- `if pos + 1 < order.len()` checks the bound before indexing.
+- In the default mode only the feed cursor changes. With `auto_open = true`, movement
+  also opens the feed through `open_feed_at_cursor()`.
 
 ---
 

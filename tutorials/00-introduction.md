@@ -26,17 +26,18 @@ the Mutt email client. The screen is divided into three panels:
 **│  ● Ubuntu      │ Article view                      │**
 **│    News        │                                   │**
 **├────────────────┴───────────────────────────────────┤**
-**│ Status bar         q:quit  r:refresh  o:open …     │**
+**│ Status bar    q:quit  Space:open  Enter:open  …    │**
 **└────────────────────────────────────────────────────┘**
 ```
 - **Feed sidebar** (left): lists every configured RSS/Atom feed, grouped into
-  categories. Unread feeds are highlighted. `j`/`k` moves the cursor between
-  feeds.
-- **Article list** (top right): articles from the selected feed, with title,
-  author and date. Arrow keys move the cursor; switching articles marks them as
-  read.
-- **Article view** (bottom right): the body of the selected article, with full
-  HTML-to-text conversion and scrolling.
+  categories. `j`/`k` moves the cursor between feeds without changing the open
+  feed. Press `Space` to open the feed under the cursor.
+- **Article list** (top right): articles from the open feed, with title,
+  author and date. `Left`/`Right` and `Home`/`End` move the cursor; pressing
+  `Enter` opens and marks the article under the cursor as read.
+- **Article view** (bottom right): the body of the open article, with full
+  HTML-to-text conversion and scrolling. Moving the article cursor does not
+  replace the open article.
 - **Status bar**: current operation (fetching, errors) on the left; keyboard
   shortcuts on the right.
 
@@ -44,9 +45,11 @@ Key capabilities:
 
 - Parses both RSS 2.0 and Atom feeds.
 - Fetches all feeds in the background so the UI stays responsive.
-- Persists a read/unread cache across sessions (
-  `~/.local/share/thrssty/cache.json`).
+- Persists a read/unread cache in `~/.local/share/thrssty/cache.json` and
+  cursor/open positions in `~/.local/share/thrssty/ui_state.json`.
 - Supports custom colour themes in the Helix editor theme format.
+- Offers an optional legacy `auto_open` mode that opens feeds and articles as
+  the cursor moves, plus a modal help popup on `?` or `h`.
 - Automatically detects the terminal's background (dark or light) and selects a matching built-in theme.
 - CLI options: `--config`, `--theme`, `--refresh`, `--init`, `--help`, `--version`.
 - Fully configurable: panel sizes, colours, and key bindings live in 
@@ -86,18 +89,21 @@ After completing the build you will have this layout:
 **thrssty/**
 **├── Cargo.toml          # Package manifest: name, version, dependencies**
 **├── Cargo.lock          # Exact dependency versions (committed for binaries)**
+**├── README.md           # User-facing overview and quick start**
+**├── DESIGN.md           # Architecture, state machine, and persistence details**
 **├── config.toml         # Example config (documents all options)**
 **├── feeds.toml          # Example feeds file (with categories)**
 **├── man/**
 **│   └── thrssty.1       # Linux manpage (roff format)**
 **├── themes/             # Bundled example themes (Helix-compatible TOML)**
+**│   └── README.md       # Theme format and scope reference**
 **└── src/**
 **    ├── main.rs         # Entry point: CLI parsing, terminal setup, event loop**
 **    ├── lib.rs          # Declares all modules (makes them usable from main.rs)**
 **    ├── cli.rs          # Command-line argument parser (no external crate)**
 **    ├── error.rs        # Unified error type for the whole application**
 **    ├── config.rs       # Configuration structs and TOML loading**
-**    ├── state.rs        # Persistent cache and ephemeral UI state**
+**    ├── state.rs        # Cache, persisted UiPosition, ephemeral UiState**
 **    ├── theme.rs        # Helix-compatible colour theme parser**
 **    ├── terminal.rs     # Terminal background detection (dark / light)**
 **    ├── feeds_config.rs # Feed/category config and sidebar layout builder**

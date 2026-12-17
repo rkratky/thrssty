@@ -1,4 +1,4 @@
-.TH THRSSTY 1 "March 2026" "thrssty 0.1.0" "User Commands"
+.TH THRSSTY 1 "December 2026" "thrssty 0.2.0" "User Commands"
 .
 .SH NAME
 thrssty \- TUI RSS/Atom newsreader for the terminal
@@ -20,9 +20,19 @@ an
 .B article view
 (bottom right).
 .PP
-Navigating the feed sidebar updates the article list automatically.
-Moving the cursor in the article list renders the selected article immediately.
-Switching to a new feed auto-selects its first unread article.
+The article list and article view follow the open feed, not necessarily the
+feed under the sidebar cursor.
+Moving the feed cursor leaves the open feed and article unchanged.
+Press
+.B Space
+to open the feed under the cursor.
+The article cursor moves independently, and
+.B Enter
+opens the article under the cursor.
+Opening an article marks it read; moving the cursor does not.
+The legacy behavior, where movement also opens feeds and articles, is
+available with
+.BR auto_open " = true" .
 .PP
 All key bindings, colours, and panel proportions are configurable via
 .IR config.toml .
@@ -82,26 +92,36 @@ section of
 .SS Feed sidebar
 .TP
 .B j
-Move cursor down in the feed list.
+Move cursor down in the feed list without changing the open feed.
 .TP
 .B k
-Move cursor up in the feed list.
+Move cursor up in the feed list without changing the open feed.
+.TP
+.B Space
+Open the feed under the feed cursor.
+If the feed is already open, do nothing.
+Opening a feed restores its saved article cursor and open article when they
+still exist.
 .SS Article list
 .TP
-.B \(->  (Right arrow)
-Move cursor down in the article list.
+.B Right
+Move cursor down in the article list without opening the article.
 .TP
-.B \(<-  (Left arrow)
-Move cursor up in the article list.
+.B Left
+Move cursor up in the article list without opening the article.
 .TP
 .BR Home ", " End
-Jump to the first / last article.
+Jump to the first / last article without opening it.
+.TP
+.B Enter
+Open the article under the article cursor and mark it read.
+If the article is already open, preserve its scroll position.
 .SS Article view
 .TP
-.B \(da  (Down arrow)
+.B Down
 Scroll article view down one line.
 .TP
-.B \(ua  (Up arrow)
+.B Up
 Scroll article view up one line.
 .TP
 .BR PageDown ", " PageUp
@@ -109,7 +129,7 @@ Scroll article view down / up one page.
 .SS Global
 .TP
 .B r
-Refresh the currently selected feed.
+Refresh the feed under the sidebar cursor.
 .TP
 .B R
 Refresh all feeds.
@@ -124,13 +144,13 @@ The feed is written to
 immediately; the file is created if it does not yet exist.
 .TP
 .B d
-Delete the currently selected feed.
+Delete the feed under the sidebar cursor.
 A confirmation prompt is shown before the feed is removed from
 .IR feeds.toml .
 .TP
 .B e
-Edit the display name of the selected feed. The current name is pre-filled
-in the input line; press Enter to confirm or Esc to cancel.
+Edit the display name of the feed under the sidebar cursor. The current name
+is pre-filled in the input line; press Enter to confirm or Esc to cancel.
 An empty input resets the name to the feed's own title on the next refresh.
 .PP
 .B Input line editing
@@ -152,10 +172,19 @@ clears the line, and
 kills to end of line.
 .TP
 .B o
-Open the selected article URL in the system browser
+Open the displayed article URL in the system browser
 .RB ( $BROWSER
 or
 .BR xdg-open ).
+The silent alias
+.B w
+also works when it is not bound to another configured action.
+.TP
+.BR ? " or " h
+Open the modal help popup.
+Use Up, Down, PageUp, and PageDown to scroll the popup.
+Press Esc or the help key again to close it.
+The help popup shows the active configured key bindings and descriptions.
 .TP
 .B F5
 Reload the configuration and feeds files without restarting.
@@ -176,17 +205,24 @@ Primary user configuration file.
 .TP
 .I ~/.config/thrssty/feeds.toml
 Feed list.
-Optional — the app starts with an empty sidebar if the file is absent.
+Optional; the app starts with an empty sidebar if the file is absent.
 Use
 .B a
 in the UI to add feeds interactively; they are written to this file automatically.
 .TP
 .I ~/.config/thrssty/themes/
 Directory for user-supplied theme files.
+See the repository's
+.I themes/README.md
+for the theme format and scope reference.
 .TP
 .I ~/.local/share/thrssty/cache.json
 Article and read-state cache, written on clean exit and after each
 successful feed refresh.
+.TP
+.I ~/.local/share/thrssty/ui_state.json
+Saved cursor positions and open feed/article references, written after a
+navigation idle delay and on clean exit.
 .
 .SH CONFIGURATION
 .B thrssty
@@ -195,6 +231,14 @@ Use
 .B thrssty \-\-init
 to generate a commented example at
 .IR ~/.config/thrssty/config.toml .
+.PP
+The
+.B auto_open
+option controls navigation behavior:
+.B false
+(default) moves cursors without opening items, while
+.B true
+restores legacy movement that automatically opens feeds and articles.
 .PP
 Key bindings in the
 .B [keys]
@@ -209,8 +253,28 @@ section accept key names such as
 .IR End ,
 .IR PageUp ,
 .IR PageDown ,
-and modifier combinations such as
-.IR ctrl-r .
+.IR Enter ,
+.IR Esc ,
+.IR Space ,
+.IR Tab ,
+.IR BackTab ,
+.IR Backspace ,
+.IR Delete ,
+.IR Insert ,
+or
+.IR F1
+through
+.IR F12 .
+The new navigation bindings default to
+.IR open_feed " = " Space ,
+.IR open_article " = " Enter ,
+and
+.IR help " = ?" .
+Explicitly configured bindings take precedence over the silent
+.B h
+and
+.B w
+aliases.
 .
 .SH THEMING
 Themes are TOML files that define a
@@ -224,6 +288,12 @@ Helix editor theme format
 including the
 .I inherits
 key for theme inheritance chains.
+The repository
+.I themes/README.md
+documents all scopes, including
+.B feed.open
+and
+.BR article.open .
 .PP
 The
 .B theme
@@ -246,9 +316,10 @@ Always use the built-in light theme.
 .BI name
 Look up
 .I ~/.config/thrssty/themes/<name>.toml
-.RB ( purple
+.RB ( purple ,
+.BR matrix ,
 and
-.B matrix
+.B base16-dark
 ship as examples in the repository).
 .TP
 .I /path/to/theme.toml
@@ -312,4 +383,7 @@ See the project repository:
 .
 .SH LICENSE
 .B thrssty
-is dual-licensed under the MIT and Apache 2.0 licences.
+is dual-licensed under the MIT and Apache 2.0 licenses.
+See the repository's
+.I DESIGN.md
+for internal architecture and state-machine details.
