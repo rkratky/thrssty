@@ -23,23 +23,25 @@ let n: i32 = if some_condition { 42 } else { 0 };   // both branches: i32
 ### chained `else if`
 
 ```rust
-let mut style = if is_read {
+let base_style = if is_read {
     t.style("article.read")
 } else {
     t.style("article.unread")
 };
-if is_open {
-    style = style.patch(t.style("article.open"));
-}
+let mut style = if is_open {
+    t.style("article.open").patch(base_style)
+} else {
+    base_style
+};
 if is_cursor {
     style = style.patch(t.style("article.selected"));
 }
 ```
 
-This is from `src/ui.rs`: the article-list row style starts from the read or
-unread state, patches in the open marker style, and finally applies the cursor
-highlight when the row is selected. The separate open marker and cursor
-highlight keep the states distinguishable.
+This is from `src/ui.rs`: the article-list row starts from the read/unread
+state, merges the open style without losing the read foreground, and finally
+applies the cursor highlight when the row is selected. The separate open
+marker and cursor highlight keep the states distinguishable.
 
 ---
 

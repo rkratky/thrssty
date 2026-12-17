@@ -107,18 +107,22 @@ fn helix_ui_selection_maps_to_article_selected() {
     std::fs::write(
         f.path(),
         r##"
+"ui.text" = { fg = "fg" }
 "ui.selection" = { bg = "sel" }
 
 [palette]
+fg = "#cdd6f4"
 sel = "#313244"
 "##,
     )
     .unwrap();
 
     let theme = Theme::load(f.path().to_str().unwrap(), None);
-    // `article.selected` should pick up the selection colour via auto-mapping.
+    // `article.selected` should pick up the selection colour via auto-mapping
+    // and keep a readable foreground when the theme's selection has only bg.
     let sel = theme.style("article.selected");
     assert_eq!(sel.bg, Some(Color::Rgb(0x31, 0x32, 0x44)));
+    assert_eq!(sel.fg, Some(Color::Rgb(0xcd, 0xd6, 0xf4)));
 }
 
 // ── Palette hex colour parsing ────────────────────────────────────────────────
@@ -320,8 +324,12 @@ myalias = "#003366"
 #[test]
 fn builtin_themes_define_open_scopes() {
     for theme in [Theme::load_builtin_dark(), Theme::load_builtin_light()] {
-        assert_ne!(theme.style("feed.open"), Style::default());
-        assert_ne!(theme.style("article.open"), Style::default());
+        let feed_open = theme.style("feed.open");
+        let article_open = theme.style("article.open");
+        assert_ne!(feed_open, Style::default());
+        assert_ne!(article_open, Style::default());
+        assert!(!feed_open.add_modifier.contains(Modifier::UNDERLINED));
+        assert!(!article_open.add_modifier.contains(Modifier::UNDERLINED));
     }
 }
 
@@ -343,8 +351,10 @@ fn helix_fallback_derives_distinct_open_scopes() {
     let article_open = theme.style("article.open");
     assert_eq!(feed_open.fg, Some(Color::Rgb(255, 0, 0)));
     assert_eq!(article_open.fg, Some(Color::Rgb(255, 0, 0)));
-    assert!(feed_open.add_modifier.contains(Modifier::UNDERLINED));
-    assert!(article_open.add_modifier.contains(Modifier::UNDERLINED));
+    assert!(feed_open.add_modifier.contains(Modifier::BOLD));
+    assert!(article_open.add_modifier.contains(Modifier::BOLD));
+    assert!(!feed_open.add_modifier.contains(Modifier::UNDERLINED));
+    assert!(!article_open.add_modifier.contains(Modifier::UNDERLINED));
 }
 
 #[test]
@@ -352,16 +362,20 @@ fn shipped_example_themes_define_open_scopes() {
     let root = std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("themes");
     for name in ["purple.toml", "matrix.toml", "base16-dark.toml"] {
         let theme = Theme::load_from_file(&root.join(name)).expect("example theme should load");
+        let feed_open = theme.style("feed.open");
+        let article_open = theme.style("article.open");
         assert_ne!(
-            theme.style("feed.open"),
+            feed_open,
             Style::default(),
             "{name} should define feed.open"
         );
         assert_ne!(
-            theme.style("article.open"),
+            article_open,
             Style::default(),
             "{name} should define article.open"
         );
+        assert!(!feed_open.add_modifier.contains(Modifier::UNDERLINED));
+        assert!(!article_open.add_modifier.contains(Modifier::UNDERLINED));
     }
 }
 

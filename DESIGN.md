@@ -156,15 +156,17 @@ deleted open feed clears the article view.
 The feed sidebar renders category rows and feed rows. Feed and article rows use a
 two-column open marker plus the unread indicator:
 
-- feed prefix: open marker (`▸ ` or two spaces), optional category indent, unread
-  indicator (`● ` or two spaces);
+- feed prefix: optional category indent, open marker (`▸ ` or two spaces), then the unread
+  indicator (`● ` or two spaces) before the feed name;
 - article prefix: open marker (`▸ ` or two spaces), unread indicator (`● ` or two spaces).
 
 Display-width arithmetic accounts for the multi-byte marker and spaces. Feed rows apply
 error/unread/read base styling, then `feed.open`, then `feed.selected` for the cursor.
-Article rows apply read/unread and `article.open` styling to the title span, with
-`article.selected` applied last for the cursor. The marker remains visible when the
-cursor moves elsewhere.
+Article rows start from read/unread styling. `article.open` contributes its style before
+the read/unread foreground is preserved, so an open article that is not under the cursor
+shows its read state immediately; the cursor highlight is applied last for the row under
+the cursor so its title colour stays readable. The open arrow uses the same style as the
+title. The marker remains visible when the cursor moves elsewhere.
 
 The article list panel title and placeholders depend on the open state. When no feed is
 open, the title shows `(no feed open)` and the placeholder names the configured open-feed
@@ -173,32 +175,39 @@ refresh key. An open feed with articles but no open article shows a placeholder 
 configured open-article key. With no feeds configured, the existing add-feed message is
 preserved.
 
-The bottom hints line is generated from the active key configuration. In manual mode the
-feeds section includes the configured open-feed key labeled `open`, and the articles
-section includes the configured open-article key labeled `open`. Legacy mode omits both
-entries. The browser action is labeled `web`. The application section includes the
-configured help key.
+The bottom hints line is generated from the active key configuration, has one column of
+padding at the left and right edges, and starts with `h: help`. In manual mode the feeds
+section includes the configured open-feed key labeled `open`, and the articles section
+includes the configured open-article key labeled `open`. Legacy mode omits both entries.
+The browser action is labeled `web`. When the terminal is too narrow for the full line,
+entries are removed from the end until the visible sequence fits without losing the
+leading help entry.
 
 
 ## Help popup
 
 The help popup is a modal overlay drawn after the normal frame and hints line. It uses
 ratatui `Clear` to erase the covered cells, a centered `Rect`, and a bordered `Block`
-titled ` Help `. Its size leaves terminal margins and caps at roughly 72 columns by 24
-rows, shrinking safely on small terminals.
+titled ` Help ` with horizontal inner padding and the same default border style as the
+main panels. Its width follows the content width with one column of right padding, and
+its height leaves terminal margins and caps at roughly 25 rows, shrinking safely on small
+terminals.
 
 Content is generated from `Config::keys` each frame and grouped into General, Feeds, and
-Articles sections. The help row shows the configured help key and the `h` alias. The
-browser row shows the configured `open_browser` key; the `w` alias is documented in the
-README and man page. Key and heading styles derive from `ui.statusline.key` with the
-statusbar background cleared so spans blend with the popup background.
+Articles sections. Section titles are not indented; key lines are indented two columns.
+The help row shows the configured help key and the `h` alias joined as `?/h`, with slash
+separators rendered in the default text style and no surrounding spaces. The browser row
+shows the configured `open_browser` key and the `w` alias as `o/w`. Key and heading styles
+derive from `ui.statusline.key` with the statusbar background cleared so spans blend with
+the popup background.
 
 Scrolling accepts the literal keys `Up`, `Down`, `PageUp`, and `PageDown`. The rendered
 wrapped line count is measured with `Paragraph::line_count`, stored in `UiState`, and
-used to clamp `help_scroll`. A fixed footer row shows scroll and close controls. When the
-content overflows, the existing `draw_scrollbar` helper renders arrows and a thumb on the
-popup border; content that fits shows no scrollbar. `Esc` or the help key closes the
-popup, and normal bindings do not run while it is open.
+used to clamp `help_scroll`. A fixed footer row shows `↑/↓ PgUp/PgDn: scroll` when needed
+and a right-aligned `Esc: close` at the bottom-right corner. When the content overflows,
+the existing `draw_scrollbar` helper renders arrows and a thumb on the popup border;
+content that fits shows no scrollbar. `Esc` or the help key closes the popup, and normal
+bindings do not run while it is open.
 
 
 ## Theme resolution
@@ -209,7 +218,7 @@ file paths. `inherits` chains resolve relative to the theme file directory up to
 limit. Unknown scopes are ignored.
 
 Helix scopes are mapped to thrssty scopes by `apply_helix_fallbacks`. Missing
-`feed.open` and `article.open` scopes are derived with a distinct underline and accent
+`feed.open` and `article.open` scopes are derived with a distinct bold modifier and accent
 foreground so stock Helix themes still distinguish open rows. Custom themes can define
 the open scopes explicitly. See [`themes/README.md`](themes/README.md) for the scope
 table and examples.

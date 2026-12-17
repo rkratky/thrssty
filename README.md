@@ -137,9 +137,10 @@ style as the main panels. Press `Esc` (or the help key again) to close it.
 | `Esc` | Close the help popup or cancel an input prompt |
 | `q` | Quit |
 
-The bottom hints line shows `Space: open` and `Enter: open` in the default mode and omits
-them when `auto_open = true`. It shows `o: web` for the browser action. The `w` and `h`
-aliases work silently when they are not bound to another configured action.
+The bottom hints line starts with `h: help`, shows `Space: open` and `Enter: open` in the
+default mode, and omits them when `auto_open = true`. It shows `o: web` for the browser
+action and drops trailing entries when the terminal is too narrow. The `w` and `h` aliases
+work silently when they are not bound to another configured action.
 
 
 ## Configuration

@@ -238,19 +238,36 @@ fn apply_helix_fallbacks(styles: &mut HashMap<String, Style>) {
         }
     }
 
-    // Open-row styles: derive a distinct underline/accent style when a theme
-    // does not define the thrssty-specific open scopes explicitly.
+    // Open-row styles: derive a distinct bold/accent style when a theme does
+    // not define the thrssty-specific open scopes explicitly.
     let open_fg = styles
         .get("keyword")
         .and_then(|s| s.fg)
         .or_else(|| styles.get("ui.text").and_then(|s| s.fg));
     for scope in ["feed.open", "article.open"] {
         if !styles.contains_key(scope) {
-            let mut open_style = Style::default().add_modifier(Modifier::UNDERLINED);
+            let mut open_style = Style::default().add_modifier(Modifier::BOLD);
             if let Some(fg) = open_fg {
                 open_style = open_style.fg(fg);
             }
             styles.insert(scope.to_owned(), open_style);
+        }
+    }
+
+    // Selection styles: stock Helix themes often define `ui.selection` with
+    // only a background colour. Give selected rows a readable foreground so
+    // the cursor title never collapses into unread/read text that shares the
+    // selection background.
+    let selection_fg = styles
+        .get("ui.text")
+        .and_then(|s| s.fg)
+        .or_else(|| styles.get("ui.background").and_then(|s| s.bg));
+    if let Some(selection_fg) = selection_fg {
+        for scope in ["article.selected", "feed.selected"] {
+            let style = styles.entry(scope.to_owned()).or_default();
+            if style.fg.is_none() {
+                style.fg = Some(selection_fg);
+            }
         }
     }
 

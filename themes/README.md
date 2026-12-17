@@ -78,7 +78,7 @@ theme = "/usr/lib/helix/runtime/themes/ayu_evolve.toml"
 | `article.quote` | Blockquotes |
 
 `feed.open` and `article.open` are optional for custom themes. When they are absent,
-thrssty derives an open-row style using an accent foreground and underline. Themes can
+thrssty derives an open-row style using an accent foreground and bold modifier. Themes can
 also provide these scopes explicitly. A `feed.open` style is applied before the
 `feed.selected` cursor style, so cursor contrast takes precedence.
 
@@ -100,12 +100,12 @@ also provide these scopes explicitly. A `feed.open` style is applied before the
 "feed.unread"   = { fg = "blue", modifiers = ["bold"] }
 "feed.read"     = { fg = "dim" }
 "feed.selected" = { fg = "fg", bg = "surface" }
-"feed.open"     = { fg = "blue", modifiers = ["bold", "underlined"] }
+"feed.open"     = { fg = "blue", modifiers = ["bold"] }
 
 "article.unread"   = { fg = "fg", modifiers = ["bold"] }
 "article.read"     = { fg = "dim" }
 "article.selected" = { fg = "fg", bg = "surface" }
-"article.open"     = { fg = "fg", modifiers = ["bold", "underlined"] }
+"article.open"     = { fg = "fg", modifiers = ["bold"] }
 "article.date"     = { fg = "green" }
 "article.author"   = { fg = "blue" }
 "article.bold"     = { modifiers = ["bold"] }
