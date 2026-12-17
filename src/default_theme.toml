@@ -22,7 +22,7 @@
 "feed.unread"   = { fg = "dreamy_blue", modifiers = ["bold"] }
 "feed.read"     = { fg = "slate_gray" }
 "feed.selected" = { fg = "winter_sky",  bg = "deep_purple" }
-"feed.open"     = { fg = "crystal_blue", modifiers = ["bold", "underlined"] }
+"feed.open"     = { fg = "crystal_blue", modifiers = ["bold"] }
 "feed.error"    = { fg = "ruby_glow" }
 
 # ── Article list ───────────────────────────────────────────────────────────────
@@ -30,7 +30,7 @@
 "article.unread"      = { fg = "winter_sky",   modifiers = ["bold"] }
 "article.read"        = { fg = "slate_gray" }
 "article.selected"    = { fg = "winter_sky",   bg = "deep_purple" }
-"article.open"        = { fg = "winter_sky",   modifiers = ["bold", "underlined"] }
+"article.open"        = { fg = "winter_sky",   modifiers = ["bold"] }
 "article.date"        = { fg = "leafy_green" }
 "article.author"      = { fg = "slate_purple" }
 "article.category"    = { fg = "blaze_orange" }

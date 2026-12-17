@@ -134,9 +134,10 @@ t.style("article.selected")  // cursor highlight
 t.style("ui.background")     // dark background
 ```
 
-`Style::patch` combines these layers. The read/unread style is applied first,
-then `article.open`, and finally `article.selected` so the cursor remains
-readable while the separate `▸` marker still shows which article is open.
+`Style::patch` combines these layers. The read/unread style is preserved as
+the base, `article.open` adds its non-colour emphasis, and `article.selected`
+is applied last so the cursor remains readable while the separate `▸` marker
+still shows which article is open.
 
 ---
 
@@ -163,7 +164,8 @@ thrssty assembles article headers, sidebar rows, and status-bar content by build
 
 ```rust
 let mut spans = vec![
-    Span::styled(format!("{open_prefix}{indicator}"), indicator_style),
+    Span::styled(open_prefix.to_string(), title_style),
+    Span::styled(indicator.to_string(), indicator_style),
     Span::styled(
         format!("{:<title_width$} ", title, title_width = title_width),
         title_style,
