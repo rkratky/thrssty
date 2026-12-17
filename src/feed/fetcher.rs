@@ -2,7 +2,6 @@ use std::sync::{mpsc, OnceLock};
 use std::thread;
 use std::time::Duration;
 
-use chrono::Utc;
 use feed_rs::model::{Entry, Link, Person};
 use feed_rs::parser;
 
@@ -279,8 +278,11 @@ fn fetch_feed(url: &str) -> crate::error::Result<(Option<String>, Vec<Article>)>
 
             let published = entry
                 .published
-                .or(entry.updated)
-                .map(|dt| dt.with_timezone(&Utc));
+                .as_ref()
+                .or(entry.updated.as_ref())
+                .and_then(|dt| {
+                    chrono::DateTime::from_timestamp_millis(dt.timestamp().as_millisecond())
+                });
 
             let url = article_link(&entry);
 
