@@ -10,7 +10,12 @@ use crossterm::{
 use ratatui::{backend::CrosstermBackend, Terminal};
 
 use thrssty::{
-    app::App, config::Config, error::Result, feeds_config::FeedsFile, state::Cache, theme::Theme,
+    app::{App, AppPaths},
+    config::Config,
+    error::Result,
+    feeds_config::FeedsFile,
+    state::{Cache, UiPosition},
+    theme::Theme,
 };
 
 mod cli;
@@ -55,7 +60,10 @@ fn run() -> Result<()> {
     let themes_dir = Config::themes_dir().ok();
     let theme = Theme::load(theme_source, themes_dir.as_deref());
 
+    let cache_path = Cache::cache_path()?;
     let cache = Cache::load()?;
+    let ui_state_path = UiPosition::path()?;
+    let ui_position = UiPosition::load_from(&ui_state_path);
 
     // feeds_file_path: resolve relative to the CLI config file's directory
     // so that a self-contained config bundle works correctly.
@@ -69,7 +77,18 @@ fn run() -> Result<()> {
     let feeds_file = FeedsFile::load(&feeds_path)?;
     let (feed_configs, sidebar) = feeds_file.into_layout(&config.uncategorized_label);
 
-    let mut app = App::new(config, theme, cache, feed_configs, sidebar);
+    let mut app = App::new(
+        config,
+        theme,
+        cache,
+        feed_configs,
+        sidebar,
+        ui_position,
+        AppPaths {
+            cache_path,
+            ui_state_path,
+        },
+    );
 
     if refresh_on_start {
         app.refresh_all_feeds();

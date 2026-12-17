@@ -54,8 +54,8 @@ pub struct SidebarLayout {
     /// True when the feeds file defines at least one `[category.N]` section.
     pub has_categories: bool,
     /// Feed indices in display order; used for j/k cursor navigation.
-    /// The cursor (`UiState::selected_feed`) is always an index into `App::feeds`,
-    /// and this vec maps display positions to those indices while skipping categories.
+    /// The cursor (`UiState::feed_cursor`) is stored as a feed URL, and this vec
+    /// maps display positions to `App::feeds` indices while skipping categories.
     pub feed_order: Vec<usize>,
 }
 

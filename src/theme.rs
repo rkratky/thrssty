@@ -238,6 +238,22 @@ fn apply_helix_fallbacks(styles: &mut HashMap<String, Style>) {
         }
     }
 
+    // Open-row styles: derive a distinct underline/accent style when a theme
+    // does not define the thrssty-specific open scopes explicitly.
+    let open_fg = styles
+        .get("keyword")
+        .and_then(|s| s.fg)
+        .or_else(|| styles.get("ui.text").and_then(|s| s.fg));
+    for scope in ["feed.open", "article.open"] {
+        if !styles.contains_key(scope) {
+            let mut open_style = Style::default().add_modifier(Modifier::UNDERLINED);
+            if let Some(fg) = open_fg {
+                open_style = open_style.fg(fg);
+            }
+            styles.insert(scope.to_owned(), open_style);
+        }
+    }
+
     // ui.statusline and ui.statusline.key: for Helix themes (which define
     // ui.statusline with their own bg but leave our key scope absent) the
     // statusline's bg often clashes with the key-chip fg, making them

@@ -23,6 +23,7 @@
 "feed.unread"    = { fg = "rain_green", modifiers = ["bold"] }
 "feed.read"      = { fg = "rain_gray" }
 "feed.selected"  = { fg = "matrix_ink_0", bg = "rain_green" }
+"feed.open"      = { fg = "rain_cyan", modifiers = ["bold", "underlined"] }
 "feed.error"     = { fg = "alert_red" }
 
 # ── Article list ───────────────────────────────────────────────────────────────
@@ -30,6 +31,7 @@
 "article.unread"   = { fg = "rain_green_hi", modifiers = ["bold"] }
 "article.read"     = { fg = "rain_gray" }
 "article.selected" = { fg = "matrix_ink_0", bg = "rain_green" }
+"article.open"     = { fg = "rain_green_hi", modifiers = ["bold", "underlined"] }
 "article.date"     = { fg = "rain_teal" }
 "article.author"   = { fg = "rain_purple" }
 "article.category" = { fg = "rain_orange" }

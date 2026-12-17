@@ -113,30 +113,31 @@ needs:
 [dependencies]
 # TUI rendering
 ratatui    = { version = "0.30", features = ["unstable-rendered-line-info"] }
-crossterm  = "0.28"
+tui-input  = "0.15"
+crossterm  = "0.29"
 
 # RSS/Atom feed parsing
-feed-rs    = "2"
+feed-rs    = "3"
 
 # HTTP client (sync, minimal — fetches run on a background thread)
-ureq       = "2"
+ureq       = "3"
 
-# Serialisation: config (TOML) and cache (JSON)
+# Serialisation: config (TOML) and cache/UI state (JSON)
 serde      = { version = "1", features = ["derive"] }
 serde_json = "1"
-toml       = "0.8"
+toml       = "1"
 
 # Error handling
 thiserror  = "2"
 
 # HTML → terminal text conversion for article body
-html2text  = "0.16"
+html2text  = "0.17"
 
 # Dates with serde support
 chrono     = { version = "0.4", features = ["serde"] }
 
 # Platform config/data directory resolution
-dirs       = "5"
+dirs       = "7"
 
 # Open article URLs in the system browser
 open       = "5"
@@ -145,7 +146,7 @@ open       = "5"
 Version strings follow [Semantic Versioning](https://semver.org):
 
 - `"0.29"` means "any compatible 0.29.x release" (patch updates accepted).
-- `"2"` means "any compatible 2.x.y release" (minor and patch updates accepted).
+- `"3"` means "any compatible 3.x.y release" (minor and patch updates accepted).
 - `{ version = "1", features = ["derive"] }` enables an optional *feature flag* within the crate.
 
 After editing `Cargo.toml`, run:

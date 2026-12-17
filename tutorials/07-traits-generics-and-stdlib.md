@@ -60,9 +60,12 @@ Provides a zero/empty value via `Type::default()`:
 ```rust
 #[derive(Default)]
 struct UiState {
-    selected_feed: usize,     // default: 0
-    article_scroll: u16,      // default: 0
-    status_message: Option<String>,  // default: None
+    feed_cursor: Option<String>,   // default: None
+    open_feed: Option<String>,     // default: None
+    feed_positions: HashMap<String, FeedPosition>,
+    article_scroll: u16,           // default: 0
+    help_open: bool,               // default: false
+    status_message: Option<String>,// default: None
 }
 
 let state = UiState::default();

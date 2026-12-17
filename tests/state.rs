@@ -4,7 +4,7 @@
 use chrono::{DateTime, Duration, Utc};
 
 use thrssty::feed::{Article, Feed};
-use thrssty::state::Cache;
+use thrssty::state::{Cache, FeedPosition, UiPosition};
 
 // ── Helpers ───────────────────────────────────────────────────────────────────
 
@@ -283,4 +283,54 @@ fn cache_article_dates_survive_roundtrip() {
         Some(published),
         "publication date should survive JSON round-trip"
     );
+}
+
+// ── UI position persistence ───────────────────────────────────────────────────
+
+#[test]
+fn ui_position_roundtrip_preserves_fields() {
+    let dir = tempfile::TempDir::new().unwrap();
+    let path = dir.path().join("nested").join("ui_state.json");
+    let mut feeds = std::collections::HashMap::new();
+    feeds.insert(
+        "https://example.com/feed.xml".to_owned(),
+        FeedPosition {
+            article_cursor: Some("art-1".to_owned()),
+            open_article: Some("art-2".to_owned()),
+        },
+    );
+    let original = UiPosition {
+        feed_cursor: Some("https://example.com/cursor.xml".to_owned()),
+        open_feed: Some("https://example.com/feed.xml".to_owned()),
+        feeds,
+    };
+
+    original.save_to(&path).unwrap();
+    let restored = UiPosition::load_from(&path);
+
+    assert_eq!(restored, original);
+}
+
+#[test]
+fn missing_or_malformed_ui_position_is_empty() {
+    let dir = tempfile::TempDir::new().unwrap();
+    let missing = dir.path().join("ui_state.json");
+    assert_eq!(UiPosition::load_from(&missing), UiPosition::default());
+
+    let malformed = dir.path().join("malformed.json");
+    std::fs::write(&malformed, "{ not valid json").unwrap();
+    assert_eq!(UiPosition::load_from(&malformed), UiPosition::default());
+}
+
+#[test]
+fn save_to_creates_parent_directories_and_valid_json() {
+    let dir = tempfile::TempDir::new().unwrap();
+    let path = dir.path().join("a").join("b").join("ui_state.json");
+    let position = UiPosition::default();
+
+    position.save_to(&path).unwrap();
+
+    let content = std::fs::read_to_string(&path).unwrap();
+    let parsed: UiPosition = serde_json::from_str(&content).unwrap();
+    assert_eq!(parsed, position);
 }
