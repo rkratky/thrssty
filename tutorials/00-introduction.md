@@ -50,7 +50,7 @@ Key capabilities:
 - Supports custom colour themes in the Helix editor theme format.
 - Offers an optional legacy `auto_open` mode that opens feeds and articles as
   the cursor moves, plus a modal help popup on `?` or `h`.
-- Automatically detects the terminal's background (dark or light) and selects a matching built-in theme.
+- Automatically detects the terminal's background (dark or light) and loads the matching user-written default theme, with an embedded built-in fallback.
 - CLI options: `--config`, `--theme`, `--refresh`, `--init`, `--help`, `--version`.
 - Fully configurable: panel sizes, colours, and key bindings live in 
   `~/.config/thrssty/config.toml`.

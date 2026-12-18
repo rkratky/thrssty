@@ -4,8 +4,12 @@
 
 thrssty is a terminal RSS/Atom newsreader written in Rust and styled after the
 [Mutt](http://www.mutt.org/) email client. It has a feed sidebar, an article list, and an
-article view. Feed and article cursors are controlled separately from the open feed and
-open article, so moving around never replaces what you are reading by accident.
+article view.
+
+thrssty has been developed almost entirely by AI models. The motivation was two-fold:
+
+1. Missing TUI RSS reader that would offer the three-panel UI and UX.
+1. To learn Rust programming; see the [tutorials/](tutorials/README.md) directory.
 
 
 ## Features
@@ -14,34 +18,10 @@ open article, so moving around never replaces what you are reading by accident.
 - RSS and Atom parsing through [feed-rs](https://crates.io/crates/feed-rs)
 - HTML-to-text rendering with headings, emphasis, links, lists, code, and blockquotes
 - Background feed fetching that keeps the interface responsive
-- Persistent read state, cached articles, cursor positions, and open items across sessions
-- Explicit feed and article opening, with the older auto-open behavior available as an option
-- Modal help popup with the active key bindings and short descriptions
 - Helix-compatible color themes, including direct use of Helix theme files
-- Configurable key bindings, panel proportions, and colors through TOML files
+- Configurable key bindings
 
-
-## Layout
-
-```
-┌──────────────┬─────────────────────────────────┐
-│              │  Article List         date      │
-│  Feed        │  ● Unread title       2026-03-01│
-│  Sidebar     │    Read title         2026-02-28│
-│              ├─────────────────────────────────┤
-│  ● Feed 1    │  Article title                  │
-│ ▸● Feed 2    │  Published: Sunday, 01 March    │
-│              │                                 │
-│              │  Article body text here with    │
-│              │  bold and italic support.       │
-├──────────────┴─────────────────────────────────┤
-│  q:quit  r(R):refresh(all)  Space:open  ...    │
-│  Left/Right:articles  Enter:open  o:web  ...   │
-└────────────────────────────────────────────────┘
-```
-
-The `▸` marker identifies the open feed or article. The cursor highlight identifies the
-row that keyboard movement will act on. A row can be selected, open, both, or neither.
+[![thrssty screenshot](img/thrssty.png)](img/thrssty.png)
 
 
 ## Quick start
@@ -86,35 +66,6 @@ thrssty [OPTIONS]
 | `-i`, `--init` | Write default config, theme, and example feed files and exit |
 
 
-## Use
-
-The article list and article view always show the **open feed**, not the feed under the
-sidebar cursor. Moving the feed cursor leaves the article list and article view alone.
-Press `Space` to open the feed under the cursor. The article list then shows that feed's
-articles, and the article cursor moves to its saved position or, for a feed without saved
-position, to the first unread article, falling back to the latest article.
-
-Move the article cursor with `Left`/`Right` or `Home`/`End`. Press `Enter` to open the
-article under the cursor. Moving the article cursor does not open or mark an article read.
-The open article is marked read when it is opened.
-
-`Space` on the already-open feed and `Enter` on the already-open article do nothing, so
-pressing either key again does not reset the article scroll position. Pressing `o` (or the
-silent `w` alias) opens the displayed article in the system browser.
-
-Set `auto_open = true` in the configuration file to restore the older behavior: `j`/`k`
-opens the feed under the cursor and auto-opens its cursor article, while `Left`/`Right`,
-`Home`, and `End` open the article under the cursor immediately.
-
-
-### Help popup
-
-Press `?` or `h` to open the modal help popup. It shows the active configured key
-bindings, grouped into General, Feeds, and Articles sections. Use `Up`, `Down`, `PageUp`,
-and `PageDown` to scroll when the content does not fit. The popup uses the same scrollbar
-style as the main panels. Press `Esc` (or the help key again) to close it.
-
-
 ## Key bindings
 
 | Key | Action |
@@ -137,11 +88,6 @@ style as the main panels. Press `Esc` (or the help key again) to close it.
 | `Esc` | Close the help popup or cancel an input prompt |
 | `q` | Quit |
 
-The bottom hints line starts with `h: help`, shows `Space: open` and `Enter: open` in the
-default mode, and omits them when `auto_open = true`. It shows `o: web` for the browser
-action and drops trailing entries when the terminal is too narrow. The `w` and `h` aliases
-work silently when they are not bound to another configured action.
-
 
 ## Configuration
 
@@ -155,58 +101,6 @@ Configuration values cascade from lowest to highest priority:
 2. `./config.toml` in the current directory
 3. `~/.config/thrssty/config.toml`
 4. `--config <path>` on the command line
-
-
-### Top-level options
-
-| Option | Default | Description |
-|--------|---------|-------------|
-| `theme` | `"auto"` | Theme name or path; `"auto"` chooses dark or light automatically |
-| `refresh_on_start` | `true` | Fetch all feeds when the application starts |
-| `auto_open` | `false` | Use legacy movement that opens feeds and articles automatically |
-| `feeds_file` | `"feeds.toml"` | Path to the feeds definition file |
-| `uncategorized_label` | `"No category"` | Label for feeds without a category |
-| `max_article_age_days` | `100` | Purge cached articles older than this many days; `0` disables purging |
-
-
-### Layout options
-
-| Option | Default | Description |
-|--------|---------|-------------|
-| `[layout] sidebar_width` | `20` | Feed sidebar width as a percentage of the terminal |
-| `[layout] article_list_height` | `40` | Article list height as a percentage of the right panel |
-| `[layout] max_author_col_pct` | `25` | Maximum author column width as a percentage of the list panel |
-
-
-### Key binding options
-
-Each key binding accepts a single character or a named key such as `Up`, `Down`, `Left`,
-`Right`, `Home`, `End`, `PageUp`, `PageDown`, `Enter`, `Esc`, `Tab`, `BackTab`,
-`Backspace`, `Delete`, `Insert`, `Space`, or `F1` through `F12`.
-
-| Field | Default | Action |
-|-------|---------|--------|
-| `quit` | `"q"` | Quit |
-| `refresh_feed` | `"r"` | Refresh feed under cursor |
-| `refresh_all` | `"R"` | Refresh all feeds |
-| `reload_config` | `"F5"` | Reload config and feeds |
-| `add_feed` | `"a"` | Add feed |
-| `delete_feed` | `"d"` | Delete feed under cursor |
-| `edit_feed` | `"e"` | Edit feed name |
-| `open_browser` | `"o"` | Open displayed article in browser |
-| `help` | `"?"` | Open help popup |
-| `feed_down` | `"j"` | Move feed cursor down |
-| `feed_up` | `"k"` | Move feed cursor up |
-| `open_feed` | `"Space"` | Open feed under cursor |
-| `article_down` | `"Right"` | Move article cursor down |
-| `article_up` | `"Left"` | Move article cursor up |
-| `article_home` | `"Home"` | First article |
-| `article_end` | `"End"` | Last article |
-| `open_article` | `"Enter"` | Open article under cursor |
-| `scroll_down` | `"PageDown"` | Scroll article view down one page |
-| `scroll_up` | `"PageUp"` | Scroll article view up one page |
-| `scroll_line_down` | `"Down"` | Scroll article view down one line |
-| `scroll_line_up` | `"Up"` | Scroll article view up one line |
 
 
 ## Feeds configuration
@@ -253,16 +147,19 @@ title = "Linux"
 url = "https://www.kernel.org/feeds/kdiff.xml"
 ```
 
-See [`src/example_feeds.toml`](src/example_feeds.toml) for a complete example. Category
-headers show aggregate unread and total counts. `j`/`k` skip category rows.
+See [`src/example_feeds.toml`](src/example_feeds.toml) for a complete example.
 
 
 ## Theming
 
 thrssty supports Helix-compatible TOML themes. The `theme` setting accepts `"auto"` to
-detect the terminal background, a built-in theme name, a theme name under
-`~/.config/thrssty/themes/`, or a path to a theme file. Stock Helix themes can be used
-directly, including `inherits` chains.
+detect the terminal background, a default or custom theme name, or a path to a theme file.
+Stock Helix themes can be used directly, including `inherits` chains.
+
+The files written by `--init` are editable overrides. For `default_dark`, `default_light`,
+and the variant selected by `"auto"` or `"default"`, thrssty loads the matching file from
+`~/.config/thrssty/themes/` first. If that file is missing or invalid, the embedded
+built-in theme is used instead.
 
 See [`themes/README.md`](themes/README.md) for the theme format, available scopes, an
 example theme, and the bundled themes. The default dark and light themes are in
@@ -275,9 +172,7 @@ example theme, and the bundled themes. The default dark and light themes are in
 
 Fetched articles and read state are saved in
 `~/.local/share/thrssty/cache.json`. Cursor positions and open feed/article references are
-saved separately in `~/.local/share/thrssty/ui_state.json`. The cursor position is saved
-after a navigation idle delay and on clean exit; the cache is saved on clean exit and
-after a successful feed fetch.
+saved separately in `~/.local/share/thrssty/ui_state.json`.
 
 
 ## Troubleshooting

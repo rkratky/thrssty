@@ -80,6 +80,70 @@ accent = "#00ff00"
     assert_eq!(text_style.fg, Some(Color::Rgb(0, 255, 0)));
 }
 
+#[test]
+fn user_default_theme_files_override_builtins() {
+    let dir = TempDir::new().unwrap();
+    std::fs::write(
+        dir.path().join("default_dark.toml"),
+        r##""ui.text" = { fg = "#ff0000" }"##,
+    )
+    .unwrap();
+    std::fs::write(
+        dir.path().join("default_light.toml"),
+        r##""ui.text" = { fg = "#00ff00" }"##,
+    )
+    .unwrap();
+
+    let dark = Theme::load("default_dark", Some(dir.path()));
+    let light = Theme::load("default_light", Some(dir.path()));
+
+    assert_eq!(dark.style("ui.text").fg, Some(Color::Rgb(255, 0, 0)));
+    assert_eq!(light.style("ui.text").fg, Some(Color::Rgb(0, 255, 0)));
+}
+
+#[test]
+fn missing_user_default_theme_falls_back_to_builtin() {
+    let dir = TempDir::new().unwrap();
+
+    for (name, builtin) in [
+        ("default_dark", Theme::load_builtin_dark()),
+        ("default_light", Theme::load_builtin_light()),
+    ] {
+        let theme = Theme::load(name, Some(dir.path()));
+        assert_eq!(
+            theme.style("ui.background"),
+            builtin.style("ui.background"),
+            "missing user file for {name}"
+        );
+
+        let without_user_dir = Theme::load(name, None);
+        assert_eq!(
+            without_user_dir.style("ui.background"),
+            builtin.style("ui.background"),
+            "no user directory for {name}"
+        );
+    }
+}
+
+#[test]
+fn malformed_user_default_theme_falls_back_to_builtin() {
+    let dir = TempDir::new().unwrap();
+
+    for (name, builtin) in [
+        ("default_dark", Theme::load_builtin_dark()),
+        ("default_light", Theme::load_builtin_light()),
+    ] {
+        std::fs::write(dir.path().join(format!("{name}.toml")), "not valid TOML").unwrap();
+        let theme = Theme::load(name, Some(dir.path()));
+
+        assert_eq!(
+            theme.style("ui.background"),
+            builtin.style("ui.background"),
+            "malformed user file for {name}"
+        );
+    }
+}
+
 // ── Helix scope auto-mapping ──────────────────────────────────────────────────
 
 #[test]

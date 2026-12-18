@@ -9,9 +9,9 @@ use crate::error::{AppError, Result};
 #[derive(Debug, Clone, Deserialize, Serialize)]
 pub struct Config {
     /// Theme to use. Accepts four forms:
-    /// - `"auto"` (default) — detects the terminal background and selects
-    ///   `"default_dark"` (Ao-inspired) or `"default_light"` automatically.
-    /// - `"default_dark"` / `"default_light"` — built-in themes selected explicitly.
+    /// - `"auto"` (default) — detects the terminal background and selects the matching
+    ///   user-written default or its built-in fallback.
+    /// - `"default_dark"` / `"default_light"` — user-written defaults with built-in fallback.
     /// - `"name"` — a file named `<name>.toml` in `~/.config/thrssty/themes/`.
     /// - A file path (absolute or containing `/`) — loaded directly, e.g.
     ///   `/usr/lib/helix/runtime/themes/ayu_evolve.toml`.
@@ -319,11 +319,15 @@ impl Config {
     ///
     /// Existing files are never overwritten; the user is notified for each.
     pub fn init_files() -> Result<()> {
-        use std::fs;
-
         let config_dir = dirs::config_dir()
             .ok_or(AppError::MissingConfigDir)?
             .join("thrssty");
+        Self::init_files_in(&config_dir)
+    }
+
+    fn init_files_in(config_dir: &Path) -> Result<()> {
+        use std::fs;
+
         let themes_dir = config_dir.join("themes");
 
         fs::create_dir_all(&themes_dir)?;
@@ -431,5 +435,53 @@ pub fn matches_key(event: &KeyEvent, key_str: &str) -> bool {
         KeyCode::Char(' ') => key_str == " " || key_str == "Space",
         KeyCode::F(n) => key_str == format!("F{n}"),
         _ => false,
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use ratatui::style::Style;
+    use tempfile::TempDir;
+
+    #[test]
+    fn init_files_in_creates_defaults_and_skips_existing_on_rerun() {
+        let temp = TempDir::new().unwrap();
+        let root = temp.path().join("thrssty");
+
+        Config::init_files_in(&root).unwrap();
+
+        let config_path = root.join("config.toml");
+        let feeds_path = root.join("feeds.toml");
+        let dark_path = root.join("themes/default_dark.toml");
+        let light_path = root.join("themes/default_light.toml");
+
+        assert!(config_path.is_file());
+        assert!(feeds_path.is_file());
+        assert!(dark_path.is_file());
+        assert!(light_path.is_file());
+        assert!(!root.join("themes/default.toml").exists());
+
+        let dark = crate::theme::Theme::load_from_file(&dark_path).unwrap();
+        let light = crate::theme::Theme::load_from_file(&light_path).unwrap();
+        assert_ne!(dark.style("ui.background"), Style::default());
+        assert_ne!(light.style("ui.background"), Style::default());
+
+        let custom_files = [
+            (&config_path, "# custom config\n"),
+            (&feeds_path, "# custom feeds\n"),
+            (&dark_path, "# custom dark\n"),
+            (&light_path, "# custom light\n"),
+        ];
+        for (path, sentinel) in custom_files {
+            std::fs::write(path, sentinel).unwrap();
+        }
+
+        Config::init_files_in(&root).unwrap();
+
+        for (path, sentinel) in custom_files {
+            assert_eq!(std::fs::read_to_string(path).unwrap(), sentinel);
+        }
+        assert!(!root.join("themes/default.toml").exists());
     }
 }

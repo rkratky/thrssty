@@ -102,7 +102,7 @@ main()
   ├── Config::load_cascade()   merge: built-in defaults ← ./config.toml ← ~/.config/thrssty/config.toml ← --config
   │
   ├── Theme::load()            resolve theme (name / path / "auto" / "default_dark" / "default_light")
-  │     └── if "auto" → terminal::detect() → choose dark or light built-in theme
+  │     └── "auto" → terminal::detect(); defaults load user-written default themes with embedded fallback
   │
   ├── Cache::load()            read cache.json (or empty + warning if schema changed)
   ├── UiPosition::load_from()  read ui_state.json or return empty state

@@ -32,6 +32,7 @@ assets = [
     ["src/default_config.toml", "usr/share/doc/thrssty/config.toml.example", "644"],
     ["src/example_feeds.toml", "usr/share/doc/thrssty/feeds.toml.example", "644"],
     ["README.md", "usr/share/doc/thrssty/README.md", "644"],
+    ["img/thrssty.png", "usr/share/doc/thrssty/img/thrssty.png", "644"],
     ["DESIGN.md", "usr/share/doc/thrssty/DESIGN.md", "644"],
     ["themes/README.md", "usr/share/doc/thrssty/themes-README.md", "644"],
     ["CHANGELOG.md", "usr/share/doc/thrssty/changelog", "644"],

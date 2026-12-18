@@ -44,28 +44,47 @@ impl Theme {
     /// Load the built-in default theme, choosing dark or light based on the
     /// terminal background.  Kept for backward compatibility.
     pub fn load_builtin() -> Self {
-        match terminal::detect() {
-            terminal::Background::Light => Self::load_builtin_light(),
-            terminal::Background::Dark => Self::load_builtin_dark(),
-        }
+        Self::load_builtin_for(terminal::detect())
     }
 
     /// Resolve and load a theme from the `theme` config value.
     ///
     /// Resolution order:
-    /// 1. `"auto"` / `"default"` → detect terminal background, load the
-    ///    matching built-in theme (`default_dark` or `default_light`).
-    /// 2. `"default_dark"` / `"default_light"` → explicit built-in selection.
+    /// 1. `"auto"` / `"default"` → detect terminal background, then load the
+    ///    matching user-written default or its built-in fallback.
+    /// 2. `"default_dark"` / `"default_light"` → load the user-written default
+    ///    or its built-in fallback.
     /// 3. Value contains `/`, `\`, or ends with `.toml` → treat as a file
     ///    path (absolute or relative).
     /// 4. Otherwise → `<user_themes_dir>/<name>.toml`.
     ///
     /// `inherits` chains are resolved in the same directory as the theme file.
     pub fn load(theme_str: &str, user_themes_dir: Option<&Path>) -> Self {
+        Self::load_with_detector(theme_str, user_themes_dir, terminal::detect)
+    }
+
+    fn load_builtin_for(background: terminal::Background) -> Self {
+        match background {
+            terminal::Background::Light => Self::load_builtin_light(),
+            terminal::Background::Dark => Self::load_builtin_dark(),
+        }
+    }
+
+    fn load_with_detector<F>(
+        theme_str: &str,
+        user_themes_dir: Option<&Path>,
+        detect_background: F,
+    ) -> Self
+    where
+        F: FnOnce() -> terminal::Background,
+    {
         match theme_str {
-            "auto" | "default" => return Self::load_builtin(),
-            "default_dark" => return Self::load_builtin_dark(),
-            "default_light" => return Self::load_builtin_light(),
+            "auto" | "default" => {
+                return Self::load_auto(user_themes_dir, detect_background());
+            }
+            "default_dark" | "default_light" => {
+                return Self::load_default(theme_str, user_themes_dir);
+            }
             _ => {}
         }
 
@@ -76,7 +95,7 @@ impl Theme {
         if is_path {
             let path = PathBuf::from(theme_str);
             return Self::load_from_file_recursive(&path, 0)
-                .unwrap_or_else(|_| Self::load_builtin());
+                .unwrap_or_else(|_| Self::load_builtin_for(detect_background()));
         }
 
         // Name-based lookup in the user themes directory.
@@ -84,11 +103,33 @@ impl Theme {
             let path = dir.join(format!("{}.toml", theme_str));
             if path.exists() {
                 return Self::load_from_file_recursive(&path, 0)
-                    .unwrap_or_else(|_| Self::load_builtin());
+                    .unwrap_or_else(|_| Self::load_builtin_for(detect_background()));
             }
         }
 
-        Self::load_builtin()
+        Self::load_builtin_for(detect_background())
+    }
+
+    fn load_default(name: &str, user_themes_dir: Option<&Path>) -> Self {
+        if let Some(dir) = user_themes_dir {
+            let path = dir.join(format!("{name}.toml"));
+            if let Ok(theme) = Self::load_from_file_recursive(&path, 0) {
+                return theme;
+            }
+        }
+
+        match name {
+            "default_dark" => Self::load_builtin_dark(),
+            "default_light" => Self::load_builtin_light(),
+            _ => Self::load_builtin(),
+        }
+    }
+
+    fn load_auto(user_themes_dir: Option<&Path>, background: terminal::Background) -> Self {
+        match background {
+            terminal::Background::Dark => Self::load_default("default_dark", user_themes_dir),
+            terminal::Background::Light => Self::load_default("default_light", user_themes_dir),
+        }
     }
 
     /// Load a theme from a TOML file on disk, resolving `inherits` chains.
@@ -384,5 +425,277 @@ fn apply_modifier(style: Style, m: &str) -> Style {
         "hidden" => style.add_modifier(Modifier::HIDDEN),
         "crossed_out" => style.add_modifier(Modifier::CROSSED_OUT),
         _ => style,
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use ratatui::style::Color;
+    use tempfile::TempDir;
+
+    #[test]
+    fn load_auto_selects_user_dark_theme() {
+        let dir = TempDir::new().unwrap();
+        std::fs::write(
+            dir.path().join("default_dark.toml"),
+            r##""ui.text" = { fg = "#ff0000" }"##,
+        )
+        .unwrap();
+
+        let theme = Theme::load_auto(Some(dir.path()), crate::terminal::Background::Dark);
+
+        assert_eq!(theme.style("ui.text").fg, Some(Color::Rgb(255, 0, 0)));
+    }
+
+    #[test]
+    fn load_auto_selects_user_light_theme() {
+        let dir = TempDir::new().unwrap();
+        std::fs::write(
+            dir.path().join("default_light.toml"),
+            r##""ui.text" = { fg = "#00ff00" }"##,
+        )
+        .unwrap();
+
+        let theme = Theme::load_auto(Some(dir.path()), crate::terminal::Background::Light);
+
+        assert_eq!(theme.style("ui.text").fg, Some(Color::Rgb(0, 255, 0)));
+    }
+
+    #[test]
+    fn load_auto_dark_falls_back_to_builtin() {
+        let dir = TempDir::new().unwrap();
+        let missing = Theme::load_auto(Some(dir.path()), crate::terminal::Background::Dark);
+        assert_eq!(
+            missing.style("ui.background"),
+            Theme::load_builtin_dark().style("ui.background")
+        );
+
+        let without_dir = Theme::load_auto(None, crate::terminal::Background::Dark);
+        assert_eq!(
+            without_dir.style("ui.background"),
+            Theme::load_builtin_dark().style("ui.background")
+        );
+
+        std::fs::write(dir.path().join("default_dark.toml"), "not valid TOML").unwrap();
+        let malformed = Theme::load_auto(Some(dir.path()), crate::terminal::Background::Dark);
+        assert_eq!(
+            malformed.style("ui.background"),
+            Theme::load_builtin_dark().style("ui.background")
+        );
+    }
+
+    #[test]
+    fn load_auto_light_falls_back_to_builtin() {
+        let dir = TempDir::new().unwrap();
+        let missing = Theme::load_auto(Some(dir.path()), crate::terminal::Background::Light);
+        assert_eq!(
+            missing.style("ui.background"),
+            Theme::load_builtin_light().style("ui.background")
+        );
+
+        let without_dir = Theme::load_auto(None, crate::terminal::Background::Light);
+        assert_eq!(
+            without_dir.style("ui.background"),
+            Theme::load_builtin_light().style("ui.background")
+        );
+
+        std::fs::write(dir.path().join("default_light.toml"), "not valid TOML").unwrap();
+        let malformed = Theme::load_auto(Some(dir.path()), crate::terminal::Background::Light);
+        assert_eq!(
+            malformed.style("ui.background"),
+            Theme::load_builtin_light().style("ui.background")
+        );
+    }
+
+    #[test]
+    fn load_auto_and_default_select_user_default_for_background() {
+        let dir = TempDir::new().unwrap();
+        std::fs::write(
+            dir.path().join("default_dark.toml"),
+            r##""ui.text" = { fg = "#ff0000" }"##,
+        )
+        .unwrap();
+        std::fs::write(
+            dir.path().join("default_light.toml"),
+            r##""ui.text" = { fg = "#00ff00" }"##,
+        )
+        .unwrap();
+
+        for name in ["auto", "default"] {
+            let dark = Theme::load_with_detector(name, Some(dir.path()), || {
+                crate::terminal::Background::Dark
+            });
+            let light = Theme::load_with_detector(name, Some(dir.path()), || {
+                crate::terminal::Background::Light
+            });
+
+            assert_eq!(
+                dark.style("ui.text").fg,
+                Some(Color::Rgb(255, 0, 0)),
+                "{name} with dark background should load user default_dark.toml"
+            );
+            assert_eq!(
+                light.style("ui.text").fg,
+                Some(Color::Rgb(0, 255, 0)),
+                "{name} with light background should load user default_light.toml"
+            );
+        }
+    }
+
+    #[test]
+    fn load_auto_and_default_fall_back_to_builtin() {
+        for name in ["auto", "default"] {
+            for (bg, file_name, builtin) in [
+                (
+                    crate::terminal::Background::Dark,
+                    "default_dark.toml",
+                    Theme::load_builtin_dark(),
+                ),
+                (
+                    crate::terminal::Background::Light,
+                    "default_light.toml",
+                    Theme::load_builtin_light(),
+                ),
+            ] {
+                let dir = TempDir::new().unwrap();
+                let missing = Theme::load_with_detector(name, Some(dir.path()), || match bg {
+                    crate::terminal::Background::Dark => crate::terminal::Background::Dark,
+                    crate::terminal::Background::Light => crate::terminal::Background::Light,
+                });
+                assert_eq!(
+                    missing.style("ui.background"),
+                    builtin.style("ui.background")
+                );
+                assert_eq!(missing.style("ui.text"), builtin.style("ui.text"));
+
+                let without_dir = Theme::load_with_detector(name, None, || match bg {
+                    crate::terminal::Background::Dark => crate::terminal::Background::Dark,
+                    crate::terminal::Background::Light => crate::terminal::Background::Light,
+                });
+                assert_eq!(
+                    without_dir.style("ui.background"),
+                    builtin.style("ui.background")
+                );
+                assert_eq!(without_dir.style("ui.text"), builtin.style("ui.text"));
+
+                std::fs::write(dir.path().join(file_name), "not valid TOML").unwrap();
+                let malformed = Theme::load_with_detector(name, Some(dir.path()), || match bg {
+                    crate::terminal::Background::Dark => crate::terminal::Background::Dark,
+                    crate::terminal::Background::Light => crate::terminal::Background::Light,
+                });
+                assert_eq!(
+                    malformed.style("ui.background"),
+                    builtin.style("ui.background")
+                );
+                assert_eq!(malformed.style("ui.text"), builtin.style("ui.text"));
+            }
+        }
+    }
+
+    #[test]
+    fn load_preserves_lazy_detection_for_explicit_and_named_themes() {
+        let dir = TempDir::new().unwrap();
+        std::fs::write(
+            dir.path().join("default_dark.toml"),
+            r##""ui.text" = { fg = "#111111" }"##,
+        )
+        .unwrap();
+        std::fs::write(
+            dir.path().join("default_light.toml"),
+            r##""ui.text" = { fg = "#eeeeee" }"##,
+        )
+        .unwrap();
+        std::fs::write(
+            dir.path().join("custom.toml"),
+            r##""ui.text" = { fg = "#123456" }"##,
+        )
+        .unwrap();
+        let direct_path = dir.path().join("direct.toml");
+        std::fs::write(&direct_path, r##""ui.text" = { fg = "#654321" }"##).unwrap();
+
+        let panic_if_called = || -> crate::terminal::Background {
+            panic!("background detection must stay lazy for explicit/named themes")
+        };
+
+        assert_eq!(
+            Theme::load_with_detector("default_dark", Some(dir.path()), panic_if_called)
+                .style("ui.text")
+                .fg,
+            Some(Color::Rgb(0x11, 0x11, 0x11))
+        );
+        assert_eq!(
+            Theme::load_with_detector("default_light", Some(dir.path()), panic_if_called)
+                .style("ui.text")
+                .fg,
+            Some(Color::Rgb(0xee, 0xee, 0xee))
+        );
+        assert_eq!(
+            Theme::load_with_detector("default_dark", None, panic_if_called).style("ui.background"),
+            Theme::load_builtin_dark().style("ui.background")
+        );
+        assert_eq!(
+            Theme::load_with_detector("default_light", None, panic_if_called)
+                .style("ui.background"),
+            Theme::load_builtin_light().style("ui.background")
+        );
+        assert_eq!(
+            Theme::load_with_detector("custom", Some(dir.path()), panic_if_called)
+                .style("ui.text")
+                .fg,
+            Some(Color::Rgb(0x12, 0x34, 0x56))
+        );
+        assert_eq!(
+            Theme::load_with_detector(direct_path.to_str().unwrap(), None, panic_if_called)
+                .style("ui.text")
+                .fg,
+            Some(Color::Rgb(0x65, 0x43, 0x21))
+        );
+    }
+
+    #[test]
+    fn load_direct_path_and_ordinary_name_fallback_stays_builtin() {
+        let dir = TempDir::new().unwrap();
+        std::fs::write(
+            dir.path().join("default_dark.toml"),
+            r##""ui.text" = { fg = "#ff0000" }"##,
+        )
+        .unwrap();
+        std::fs::write(
+            dir.path().join("default_light.toml"),
+            r##""ui.text" = { fg = "#00ff00" }"##,
+        )
+        .unwrap();
+        let broken_path = dir.path().join("broken.toml");
+        std::fs::write(&broken_path, "not valid TOML").unwrap();
+        let missing_path = dir.path().join("missing.toml");
+
+        for (bg, builtin) in [
+            (
+                crate::terminal::Background::Dark,
+                Theme::load_builtin_dark(),
+            ),
+            (
+                crate::terminal::Background::Light,
+                Theme::load_builtin_light(),
+            ),
+        ] {
+            for target in [
+                missing_path.to_str().unwrap(),
+                broken_path.to_str().unwrap(),
+                "nonexistent",
+                "broken",
+            ] {
+                let theme = Theme::load_with_detector(target, Some(dir.path()), || match bg {
+                    crate::terminal::Background::Dark => crate::terminal::Background::Dark,
+                    crate::terminal::Background::Light => crate::terminal::Background::Light,
+                });
+                assert_eq!(
+                    theme.style("ui.text"),
+                    builtin.style("ui.text"),
+                    "fallback for {target} should stay built-in"
+                );
+            }
+        }
     }
 }

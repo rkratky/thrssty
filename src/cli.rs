@@ -149,5 +149,5 @@ fn print_help(prog: &str) {
         pcyan("<path|name>")
     );
     println!("    2. {} key in the effective config", pcyan("'theme'"));
-    println!("    3. Built-in default theme");
+    println!("    3. User-written default theme, then built-in fallback");
 }

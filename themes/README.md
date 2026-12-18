@@ -12,9 +12,9 @@ command line. The value can be:
 
 | Value | Effect |
 |-------|--------|
-| `"auto"` | Detect the terminal background and load `default_dark` or `default_light` (default) |
-| `"default_dark"` | Built-in dark theme (Ao-inspired, `themes/default_dark.toml`) |
-| `"default_light"` | Built-in light theme (`themes/default_light.toml`) |
+| `"auto"` | Detect the terminal background and load the matching user-written default or built-in fallback (default) |
+| `"default_dark"` | User-written dark default, with built-in fallback (Ao-inspired) |
+| `"default_light"` | User-written light default, with built-in fallback |
 | `"name"` | Load `~/.config/thrssty/themes/name.toml` |
 | `"/path/to/theme.toml"` | Load a theme file directly |
 
@@ -22,7 +22,11 @@ Theme resolution uses this priority order:
 
 1. `--theme <path|name>` on the command line
 2. `theme` in the effective configuration
-3. The built-in default theme
+3. The user-written default theme, then the built-in fallback
+
+For `default_dark`, `default_light`, and the variant selected by `auto` or `default`,
+thrssty first loads the matching file from `~/.config/thrssty/themes/`. If that file is
+missing or invalid, it falls back to the embedded built-in theme.
 
 Terminal background detection checks `$TERM_BACKGROUND` (Kitty), `$COLORFGBG`
 (rxvt/xterm), and then an OSC 11 escape sequence query with a 200 ms timeout. If all
@@ -130,8 +134,8 @@ is opened, subsequent key-value pairs belong to that table.
 The `themes/` directory contains the default themes and example themes that can be copied
 into `~/.config/thrssty/themes/` and enabled by name:
 
-- `default_dark.toml`: built-in dark theme (Ao-inspired)
-- `default_light.toml`: built-in light theme
+- `default_dark.toml`: default dark theme (Ao-inspired; user override supported)
+- `default_light.toml`: default light theme (user override supported)
 - `purple.toml`: Catppuccin Mocha-inspired theme (`theme = "purple"`)
 - `matrix.toml`: green-on-black Matrix-inspired theme (`theme = "matrix"`)
 - `base16-dark.toml`: base16 dark palette (`theme = "base16-dark"`)

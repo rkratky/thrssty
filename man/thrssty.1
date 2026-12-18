@@ -295,17 +295,22 @@ documents all scopes, including
 .B feed.open
 and
 .BR article.open .
-The built-in default themes are stored in
+The default theme source files are
 .I themes/default_dark.toml
 and
 .I themes/default_light.toml .
+They are embedded at compile time, and
+.B thrssty \-\-init
+writes copies to
+.I ~/.config/thrssty/themes/ .
 .PP
 The
 .B theme
 config key accepts:
 .TP
 .B auto
-Detect the terminal background color and select the matching built-in theme
+Detect the terminal background color and select the matching user-written default theme,
+falling back to the embedded built-in theme if the user file is missing or invalid
 .RB ( default_dark
 on dark terminals,
 .B default_light
@@ -313,10 +318,14 @@ on light terminals).
 This is the default.
 .TP
 .B default_dark
-Always use the built-in dark theme (Ao-inspired dark palette).
+Load
+.I ~/.config/thrssty/themes/default_dark.toml
+first, then fall back to the built-in dark theme (Ao-inspired dark palette).
 .TP
 .B default_light
-Always use the built-in light theme.
+Load
+.I ~/.config/thrssty/themes/default_light.toml
+first, then fall back to the built-in light theme.
 .TP
 .BI name
 Look up

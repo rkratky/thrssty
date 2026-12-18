@@ -215,9 +215,12 @@ bindings do not run while it is open.
 Themes are TOML files with a `[palette]` table and style scopes. The default dark and
 light themes are in `themes/default_dark.toml` and `themes/default_light.toml` and are
 embedded at compile time; `--init` writes copies of both into
-`~/.config/thrssty/themes/`. `Theme::load` handles `"auto"`, built-in names, user theme
-names under `~/.config/thrssty/themes/`, and direct file paths. `inherits` chains resolve
-relative to the theme file directory up to a depth limit. Unknown scopes are ignored.
+`~/.config/thrssty/themes/`. For `default_dark`, `default_light`, and the variant selected
+by `auto` or `default`, `Theme::load` first loads the matching user-written file and falls
+back to the embedded theme when that file is missing or invalid. `Theme::load` also handles
+ordinary user theme names under `~/.config/thrssty/themes/` and direct file paths.
+`inherits` chains resolve relative to the theme file directory up to a depth limit. Unknown
+scopes are ignored.
 
 Helix scopes are mapped to thrssty scopes by `apply_helix_fallbacks`. Missing
 `feed.open` and `article.open` scopes are derived with a distinct bold modifier and accent

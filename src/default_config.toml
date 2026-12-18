@@ -6,10 +6,12 @@
 # ── Appearance ─────────────────────────────────────────────────────────────────
 
 # Theme to use. Accepted values:
-#   "auto"          — detect terminal background and use the matching built-in
-#                     ("default_dark" on dark terminals, "default_light" on light)
-#   "default_dark"  — built-in dark theme (themes/default_dark.toml)
-#   "default_light" — built-in light theme (themes/default_light.toml)
+#   "auto"          — detect terminal background and use the matching user-written
+#                     default, with a built-in fallback
+#   "default_dark"  — user-written dark default, with built-in fallback
+#                     (themes/default_dark.toml)
+#   "default_light" — user-written light default, with built-in fallback
+#                     (themes/default_light.toml)
 #   "purple"        — Catppuccin Mocha-inspired (copy themes/purple.toml from
 #                     the repo to ~/.config/thrssty/themes/ first)
 #   "matrix"        — Matrix-inspired green-on-black (copy themes/matrix.toml
