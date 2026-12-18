@@ -263,7 +263,7 @@ thrssty uses `include_str!`, a macro that reads a file at compile time and produ
 
 ```rust
 // src/theme.rs
-const DEFAULT_THEME: &str = include_str!("default_theme.toml");
+const DEFAULT_THEME_DARK: &str = include_str!("../themes/default_dark.toml");
 ```
 
 The default theme TOML is baked into the binary — the program always has a fallback theme even

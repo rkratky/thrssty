@@ -95,8 +95,10 @@ After completing the build you will have this layout:
 **├── feeds.toml          # Example feeds file (with categories)**
 **├── man/**
 **│   └── thrssty.1       # Linux manpage (roff format)**
-**├── themes/             # Bundled example themes (Helix-compatible TOML)**
-**│   └── README.md       # Theme format and scope reference**
+**├── themes/             # Bundled default and example themes (Helix-compatible TOML)**
+**│   ├── README.md       # Theme format and scope reference**
+**│   ├── default_dark.toml # Built-in dark default theme**
+**│   └── default_light.toml # Built-in light default theme**
 **└── src/**
 **    ├── main.rs         # Entry point: CLI parsing, terminal setup, event loop**
 **    ├── lib.rs          # Declares all modules (makes them usable from main.rs)**

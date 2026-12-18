@@ -7,10 +7,10 @@ use crate::error::{AppError, Result};
 use crate::terminal;
 
 /// Built-in dark default theme (ao-inspired), embedded at compile time.
-const DEFAULT_THEME_DARK: &str = include_str!("default_theme.toml");
+const DEFAULT_THEME_DARK: &str = include_str!("../themes/default_dark.toml");
 
 /// Built-in light default theme, embedded at compile time.
-const DEFAULT_THEME_LIGHT: &str = include_str!("default_theme_light.toml");
+const DEFAULT_THEME_LIGHT: &str = include_str!("../themes/default_light.toml");
 
 /// Maximum inheritance depth to prevent infinite loops.
 const MAX_INHERIT_DEPTH: usize = 8;

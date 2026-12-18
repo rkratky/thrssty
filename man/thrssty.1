@@ -1,4 +1,4 @@
-.TH THRSSTY 1 "December 2026" "thrssty 0.2.1" "User Commands"
+.TH THRSSTY 1 "December 2026" "thrssty 0.2.2" "User Commands"
 .
 .SH NAME
 thrssty \- TUI RSS/Atom newsreader for the terminal
@@ -75,7 +75,8 @@ chains.
 .BR \-i ", " \-\-init
 Write default
 .IR config.toml ,
-.IR themes/default.toml " (built-in theme),"
+.IR themes/default_dark.toml ,
+.IR themes/default_light.toml ,
 and an example
 .I feeds.toml
 to
@@ -294,6 +295,10 @@ documents all scopes, including
 .B feed.open
 and
 .BR article.open .
+The built-in default themes are stored in
+.I themes/default_dark.toml
+and
+.I themes/default_light.toml .
 .PP
 The
 .B theme
@@ -383,7 +388,10 @@ See the project repository:
 .
 .SH LICENSE
 .B thrssty
-is dual-licensed under the MIT and Apache 2.0 licenses.
+is licensed under the GNU General Public License v3.0 only.
+See the repository's
+.I LICENSE
+file for the full license text.
 See the repository's
 .I DESIGN.md
 for internal architecture and state-machine details.

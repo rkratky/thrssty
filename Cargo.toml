@@ -1,11 +1,11 @@
 [package]
 name = "thrssty"
-version = "0.2.1"
+version = "0.2.2"
 edition = "2021"
 rust-version = "1.96.1"
 description = "TUI RSS news reader in Rust"
 repository = "https://github.com/rkratky/thrssty"
-license = "MIT OR Apache-2.0"
+license = "GPL-3.0-only"
 keywords = ["rss", "atom", "tui", "newsreader", "terminal"]
 categories = ["command-line-utilities"]
 
@@ -14,7 +14,7 @@ categories = ["command-line-utilities"]
 [package.metadata.deb]
 maintainer = "Robert Krátký <rkratky@gmail.com>"
 copyright = "2023, Robert Krátký <rkratky@gmail.com>"
-license-file = ["LICENSE-MIT", "4"]
+license-file = ["LICENSE", "4"]
 extended-description = """\
 thrssty is a terminal-based RSS/Atom newsreader with a three-panel layout \
 inspired by the Mutt email client: a feed sidebar, an article list, and an \
@@ -35,9 +35,8 @@ assets = [
     ["DESIGN.md", "usr/share/doc/thrssty/DESIGN.md", "644"],
     ["themes/README.md", "usr/share/doc/thrssty/themes-README.md", "644"],
     ["CHANGELOG.md", "usr/share/doc/thrssty/changelog", "644"],
-    # Both licence texts, since the package declares MIT OR Apache-2.0
-    ["LICENSE-MIT", "usr/share/doc/thrssty/LICENSE-MIT", "644"],
-    ["LICENSE-APACHE", "usr/share/doc/thrssty/LICENSE-APACHE", "644"],
+    ["LICENSE", "usr/share/doc/thrssty/LICENSE", "644"],
+    ["THIRD_PARTY_NOTICES.md", "usr/share/doc/thrssty/THIRD_PARTY_NOTICES.md", "644"],
 ]
 
 [dependencies]

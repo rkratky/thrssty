@@ -3,6 +3,9 @@
 # Background: black (#000000)
 # Text: grey (#b2b2b2)
 # Accent colors: base16 default-dark palette
+# Upstream Base16 Default source: https://github.com/chriskempson/base16-default-schemes
+# Upstream Base16 Default license: MIT, Copyright (C) 2012 Chris Kempson
+# (see THIRD_PARTY_NOTICES.md; the upstream palette remains under MIT and is not relicensed GPL-3.0-only).
 #
 # Install: copy to ~/.config/thrssty/themes/base16-dark.toml
 # Enable:  set `theme = "base16-dark"` in ~/.config/thrssty/config.toml

@@ -80,9 +80,33 @@ jobs:
           "$GCC_PREFIX"strip $BINARY
 
           ########## create tar.gz ##########
-          mkdir assets
-          RELEASE_NAME=thrssty-${GITHUB_REF/refs\/tags\//}-${{ matrix.job.os-name }}-${{ matrix.job.architecture }}
-          tar czvf assets/$RELEASE_NAME.tar.gz $BINARY
+          mkdir -p assets
+          TAG="${GITHUB_REF#refs/tags/}"
+          RELEASE_NAME="thrssty-${TAG}-${{ matrix.job.os-name }}-${{ matrix.job.architecture }}"
+          STAGE_DIR="stage/${RELEASE_NAME}"
+          rm -rf stage
+          mkdir -p "$STAGE_DIR"
+          cp -p "$BINARY" "$STAGE_DIR/"
+          cp LICENSE THIRD_PARTY_NOTICES.md "$STAGE_DIR/"
+          cat > "$STAGE_DIR/CORRESPONDING_SOURCE.txt" <<EOF
+          thrssty ${TAG}
+          License: GNU General Public License v3.0 only (see LICENSE)
+          Third-party notices: see THIRD_PARTY_NOTICES.md
+
+          Corresponding Source for this release tag (${TAG}):
+          - GitHub tag tree: https://github.com/rkratky/thrssty/tree/${TAG}
+          - GitHub source archive: https://github.com/rkratky/thrssty/archive/refs/tags/${TAG}.tar.gz
+          - GitHub release page: https://github.com/rkratky/thrssty/releases/tag/${TAG}
+
+          Exact crate dependency versions are pinned in Cargo.lock inside the tagged source
+          tree and can be fetched via "cargo fetch --locked" or "cargo vendor --locked".
+          For MPL-2.0 Covered Software (option-ext 0.2.0, linked via dirs-sys), the
+          Source Code Form and MPL-2.0 license are available at:
+          - https://github.com/soc/option-ext
+          - https://crates.io/crates/option-ext/0.2.0
+          - https://www.mozilla.org/en-US/MPL/2.0/
+          EOF
+          tar czvf "assets/$RELEASE_NAME.tar.gz" -C stage "$RELEASE_NAME"
 
           ########## create sha256 ##########
           if [[ ${{ runner.os }} == 'Windows' ]]; then

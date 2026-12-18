@@ -1,6 +1,8 @@
 # thrssty "matrix" theme
 # Matrix-inspired green-on-black, based on the OpenCode Matrix theme palette:
 # https://github.com/anomalyco/opencode/blob/dev/packages/tui/src/theme/assets/matrix.json
+# Upstream OpenCode Matrix palette license: MIT (see THIRD_PARTY_NOTICES.md;
+# the upstream palette remains under MIT and is not relicensed GPL-3.0-only).
 #
 # Install: copy to ~/.config/thrssty/themes/matrix.toml
 # Enable:  set `theme = "matrix"` in ~/.config/thrssty/config.toml

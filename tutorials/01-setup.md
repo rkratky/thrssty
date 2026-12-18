@@ -99,7 +99,7 @@ version = "0.1.0"
 edition = "2021"
 description = "TUI RSS news reader in Rust"
 repository = "https://github.com/rkratky/thrssty"
-license = "MIT OR Apache-2.0"
+license = "GPL-3.0-only"
 keywords = ["rss", "atom", "tui", "newsreader", "terminal"]
 categories = ["command-line-utilities"]
 ```

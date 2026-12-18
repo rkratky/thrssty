@@ -1,4 +1,7 @@
-# thrssty "purple" theme (Catppuccin Mocha-inspired)
+# thrssty "purple" theme (uses Catppuccin Mocha palette colors)
+# Upstream Catppuccin source: https://github.com/catppuccin/catppuccin
+# Upstream Catppuccin license: MIT, Copyright (c) 2021 Catppuccin
+# (see THIRD_PARTY_NOTICES.md; the upstream palette remains under MIT and is not relicensed GPL-3.0-only).
 # Copy to ~/.config/thrssty/themes/purple.toml and set theme = "purple"
 
 # ── UI chrome ─────────────────────────────────────────────────────────────────

@@ -358,9 +358,26 @@ fn helix_fallback_derives_distinct_open_scopes() {
 }
 
 #[test]
+fn default_theme_files_are_bundled_in_themes_directory() {
+    let root = std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("themes");
+    let dark = Theme::load_from_file(&root.join("default_dark.toml"))
+        .expect("default dark theme should load");
+    let light = Theme::load_from_file(&root.join("default_light.toml"))
+        .expect("default light theme should load");
+    assert_ne!(dark.style("ui.background"), Style::default());
+    assert_ne!(light.style("ui.background"), Style::default());
+}
+
+#[test]
 fn shipped_example_themes_define_open_scopes() {
     let root = std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("themes");
-    for name in ["purple.toml", "matrix.toml", "base16-dark.toml"] {
+    for name in [
+        "default_dark.toml",
+        "default_light.toml",
+        "purple.toml",
+        "matrix.toml",
+        "base16-dark.toml",
+    ] {
         let theme = Theme::load_from_file(&root.join(name)).expect("example theme should load");
         let feed_open = theme.style("feed.open");
         let article_open = theme.style("article.open");

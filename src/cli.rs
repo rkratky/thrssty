@@ -7,7 +7,7 @@ pub struct Args {
     pub theme: Option<String>,
     /// Force feed refresh on startup (`--refresh`), overriding the config value.
     pub refresh: bool,
-    /// Write default config / theme / feeds files and exit (`--init`).
+    /// Write default config, default themes, and example feeds files and exit (`--init`).
     pub init: bool,
 }
 
@@ -123,7 +123,7 @@ fn print_help(prog: &str) {
         println!("    {}, {}{}  {desc}", cyan(short), cyan(long), pcyan(val));
     }
     println!(
-        "    {}, {}  Write default config/theme/feeds files to {} and exit",
+        "    {}, {}  Write default config, theme, and feeds files to {} and exit",
         cyan("-i"),
         cyan("--init"),
         pcyan("~/.config/thrssty/")

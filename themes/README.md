@@ -13,8 +13,8 @@ command line. The value can be:
 | Value | Effect |
 |-------|--------|
 | `"auto"` | Detect the terminal background and load `default_dark` or `default_light` (default) |
-| `"default_dark"` | Built-in dark theme (Ao-inspired) |
-| `"default_light"` | Built-in light theme |
+| `"default_dark"` | Built-in dark theme (Ao-inspired, `themes/default_dark.toml`) |
+| `"default_light"` | Built-in light theme (`themes/default_light.toml`) |
 | `"name"` | Load `~/.config/thrssty/themes/name.toml` |
 | `"/path/to/theme.toml"` | Load a theme file directly |
 
@@ -125,16 +125,20 @@ Scope definitions must appear before the `[palette]` table in the file. Once `[p
 is opened, subsequent key-value pairs belong to that table.
 
 
-## Bundled example themes
+## Bundled themes
 
-The `themes/` directory contains example themes that can be copied into
-`~/.config/thrssty/themes/` and enabled by name:
+The `themes/` directory contains the default themes and example themes that can be copied
+into `~/.config/thrssty/themes/` and enabled by name:
 
+- `default_dark.toml`: built-in dark theme (Ao-inspired)
+- `default_light.toml`: built-in light theme
 - `purple.toml`: Catppuccin Mocha-inspired theme (`theme = "purple"`)
 - `matrix.toml`: green-on-black Matrix-inspired theme (`theme = "matrix"`)
 - `base16-dark.toml`: base16 dark palette (`theme = "base16-dark"`)
 
-Copy a theme and set its name in `~/.config/thrssty/config.toml`:
+`thrssty --init` writes the default dark and light themes into
+`~/.config/thrssty/themes/`. Copy an example theme and set its name in
+`~/.config/thrssty/config.toml`:
 
 ```bash
 mkdir -p ~/.config/thrssty/themes

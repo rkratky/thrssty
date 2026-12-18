@@ -331,7 +331,14 @@ impl Config {
         let files: &[(&str, &str)] = &[
             ("config.toml", include_str!("default_config.toml")),
             ("feeds.toml", include_str!("example_feeds.toml")),
-            ("themes/default.toml", include_str!("default_theme.toml")),
+            (
+                "themes/default_dark.toml",
+                include_str!("../themes/default_dark.toml"),
+            ),
+            (
+                "themes/default_light.toml",
+                include_str!("../themes/default_light.toml"),
+            ),
         ];
 
         for &(relative, content) in files {

@@ -1,4 +1,6 @@
 # thrssty built-in dark theme (palette derived from "Ao" by YardQuit)
+# Upstream source: https://github.com/helix-editor/helix/blob/master/runtime/themes/ao.toml
+# Upstream Ao license: MPL-2.0 (see THIRD_PARTY_NOTICES.md; upstream Ao is not relicensed GPL-3.0-only).
 # Used automatically on dark-background terminals when theme = "auto".
 # Compatible with the Helix editor theme format (subset).
 #

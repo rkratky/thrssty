@@ -83,7 +83,7 @@ thrssty [OPTIONS]
 | `-r`, `--refresh` | Refresh all feeds on startup |
 | `-c`, `--config <path>` | Use the specified config file |
 | `-t`, `--theme <path\|name>` | Override the theme from the config |
-| `-i`, `--init` | Write default config and example feed files and exit |
+| `-i`, `--init` | Write default config, theme, and example feed files and exit |
 
 
 ## Use
@@ -216,8 +216,14 @@ application starts with an empty sidebar when it is absent. Press `a` in the int
 add a feed, which writes it to the feeds file.
 
 Text prompts for adding a feed, editing a feed name, and entering a category support
-readline-style editing: `Ctrl+A`/`Ctrl+E` move to the start or end, `Ctrl+W` deletes the
-previous word, `Ctrl+U` clears the line, and `Ctrl+K` deletes to the end of the line.
+readline-style editing:
+
+| Key | Action |
+|-----|--------|
+| `Ctrl+A`/`Ctrl+E` | move to the start or end |
+| `Ctrl+W` | delete the previous word |
+| `Ctrl+U` | clear the line |
+| `Ctrl+K` | delete to the end of the line |
 
 Feeds can be listed without categories:
 
@@ -259,7 +265,10 @@ detect the terminal background, a built-in theme name, a theme name under
 directly, including `inherits` chains.
 
 See [`themes/README.md`](themes/README.md) for the theme format, available scopes, an
-example theme, and the bundled example themes (`purple`, `matrix`, and `base16-dark`).
+example theme, and the bundled themes. The default dark and light themes are in
+[`themes/default_dark.toml`](themes/default_dark.toml) and
+[`themes/default_light.toml`](themes/default_light.toml); the bundled examples are
+`purple`, `matrix`, and `base16-dark`.
 
 
 ## Cache and data
@@ -297,20 +306,15 @@ persistence format, and theme resolution rules.
 
 ## License
 
-Licensed under either of
-
-- Apache License, Version 2.0 ([LICENSE-APACHE](LICENSE-APACHE) or
-  http://www.apache.org/licenses/LICENSE-2.0)
-- MIT license ([LICENSE-MIT](LICENSE-MIT) or
-  http://opensource.org/licenses/MIT)
-
-at your option.
+This project is licensed under the GNU General Public License v3.0 only. See
+[LICENSE](LICENSE) for the full license text. Third-party theme palettes and crate
+dependency notices are listed in [THIRD_PARTY_NOTICES.md](THIRD_PARTY_NOTICES.md).
 
 
 ## Contribution
 
 Unless you explicitly state otherwise, any contribution intentionally submitted for
-inclusion in the work by you, as defined in the Apache-2.0 license, shall be dual
-licensed as above, without any additional terms or conditions.
+inclusion in the work by you shall be licensed under the GNU General Public License
+v3.0 only, without any additional terms or conditions.
 
 See [CONTRIBUTING.md](CONTRIBUTING.md).

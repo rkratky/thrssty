@@ -4,6 +4,22 @@ All notable changes to this project will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [0.2.2] - 2026-12-18
+
+### Added
+
+- Added `THIRD_PARTY_NOTICES.md` with upstream attributions and license notices for
+  bundled theme palettes and compiled dependencies, and included `LICENSE`, third-party
+  notices, and exact-tag Corresponding Source references in release archives and Debian
+  packaging.
+
+### Changed
+
+- Moved the default dark and light theme files into `themes/default_dark.toml` and
+  `themes/default_light.toml`; `--init` now writes both default theme files into the
+  user theme directory.
+- Relicensed the project under the GNU General Public License v3.0 only.
+
 ## [0.2.1] - 2026-12-17
 
 ### Changed
